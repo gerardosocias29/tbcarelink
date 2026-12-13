@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>TB CareLink Patient Dashboard</title>
+
+    <link rel="icon" type="image/png" href="logo.png">
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #eaf3ee;
+        }
+
+        .app {
+            max-width: 430px;
+            min-height: 100vh;
+            margin: 0 auto;
+            background: #f8faf9;
+            position: relative;
+            padding-bottom: 85px;
+        }
+
+        .topbar {
+            background: #198754;
+            color: white;
+            padding: 22px 20px 28px;
+            border-radius: 0 0 25px 25px;
+        }
+
+        .topbar-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand img {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: white;
+            object-fit: cover;
+        }
+
+        .brand h2 {
+            margin: 0;
+            font-size: 21px;
+        }
+
+        .brand small {
+            opacity: .9;
+        }
+
+        .welcome {
+            margin-top: 25px;
+        }
+
+        .welcome h3 {
+            margin: 0 0 5px;
+            font-size: 22px;
+        }
+
+        .welcome p {
+            margin: 0;
+            opacity: .9;
+        }
+
+        .content {
+            padding: 18px;
+        }
+
+        .status-card {
+            background: white;
+            border-radius: 18px;
+            padding: 20px;
+            box-shadow: 0 5px 18px rgba(0,0,0,.08);
+            margin-top: -10px;
+        }
+
+        .status-label {
+            color: #6c757d;
+            font-size: 14px;
+        }
+
+        .status-value {
+            margin-top: 7px;
+            display: inline-block;
+            padding: 8px 14px;
+            border-radius: 20px;
+            background: #d1e7dd;
+            color: #146c43;
+            font-weight: 700;
+        }
+
+        .patient-code {
+            margin-top: 12px;
+            color: #495057;
+            font-size: 14px;
+        }
+
+        .section-title {
+            font-size: 17px;
+            font-weight: 700;
+            margin: 24px 0 12px;
+            color: #212529;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .menu-card {
+            background: white;
+            border-radius: 16px;
+            padding: 18px 14px;
+            text-decoration: none;
+            color: #212529;
+            box-shadow: 0 4px 14px rgba(0,0,0,.07);
+            min-height: 125px;
+        }
+
+        .menu-card .icon {
+            font-size: 30px;
+            margin-bottom: 12px;
+        }
+
+        .menu-card h4 {
+            margin: 0 0 5px;
+            font-size: 16px;
+        }
+
+        .menu-card p {
+            margin: 0;
+            color: #6c757d;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+
+        .notification-card {
+            background: #fff;
+            border-radius: 16px;
+            padding: 16px;
+            box-shadow: 0 4px 14px rgba(0,0,0,.07);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .notification-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .notification-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #fde2e2;
+            font-size: 21px;
+        }
+
+        .notification-card h4 {
+            margin: 0 0 3px;
+        }
+
+        .notification-card p {
+            margin: 0;
+            font-size: 13px;
+            color: #6c757d;
+        }
+
+        .badge {
+            background: #dc3545;
+            color: white;
+            min-width: 28px;
+            height: 28px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .bottom-nav {
+            position: fixed;
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: 0;
+            width: 100%;
+            max-width: 430px;
+            background: white;
+            border-top: 1px solid #dee2e6;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            padding: 10px 4px 8px;
+            z-index: 1000;
+        }
+
+        .bottom-nav a {
+            text-align: center;
+            text-decoration: none;
+            color: #6c757d;
+            font-size: 12px;
+        }
+
+        .bottom-nav a span {
+            display: block;
+            font-size: 22px;
+            margin-bottom: 3px;
+        }
+
+        .bottom-nav .active {
+            color: #198754;
+            font-weight: 700;
+        }
+
+        .logout-btn {
+            border: none;
+            background: rgba(255,255,255,.15);
+            color: white;
+            border-radius: 10px;
+            padding: 8px 10px;
+            cursor: pointer;
+        }
+    </style>
+
+</head>
+
+<body>
+
+<div class="app">
+
+    <div class="topbar">
+
+        <div class="topbar-row">
+
+            <div class="brand">
+
+                <img src="logo.png"
+                     alt="TB CareLink Logo">
+
+                <div>
+                    <h2>TB CareLink</h2>
+                    <small>GETAFE TB-DOTS</small>
+                </div>
+
+            </div>
+
+            <button
+                class="logout-btn"
+                onclick="logout()">
+                Logout
+            </button>
+
+        </div>
+
+        <div class="welcome">
+
+            <h3 id="welcomeName">
+                Hello 👋
+            </h3>
+
+            <p>
+                Your treatment information at a glance
+            </p>
+
+        </div>
+
+    </div>
+
+
+    <div class="content">
+
+        <div class="status-card">
+
+            <div class="status-label">
+                Treatment Status
+            </div>
+
+            <div
+                class="status-value"
+                id="treatmentStatus">
+                Loading...
+            </div>
+
+            <div
+                class="patient-code"
+                id="patientCode">
+                Patient Code: --
+            </div>
+
+        </div>
+
+
+        <div class="section-title">
+            Quick Access
+        </div>
+
+
+        <div class="grid">
+
+            <a
+                href="medications.html"
+                class="menu-card"
+            >
+
+                <div class="icon">
+                    💊
+                </div>
+
+                <h4>
+                    Medications
+                </h4>
+
+                <p>
+                    View your medicines and treatment details.
+                </p>
+
+            </a>
+
+
+            <a
+                href="followups.html"
+                class="menu-card"
+            >
+
+                <div class="icon">
+                    📅
+                </div>
+
+                <h4>
+                    Follow-ups
+                </h4>
+
+                <p>
+                    Check your clinic visit schedule.
+                </p>
+
+            </a>
+
+
+            <a
+                href="profile.html"
+                class="menu-card"
+            >
+
+                <div class="icon">
+                    👤
+                </div>
+
+                <h4>
+                    My Profile
+                </h4>
+
+                <p>
+                    View and update your personal information.
+                </p>
+
+            </a>
+
+
+            <a
+                href="change_password.html"
+                class="menu-card"
+            >
+
+                <div class="icon">
+                    🔒
+                </div>
+
+                <h4>
+                    Password
+                </h4>
+
+                <p>
+                    Change your account password securely.
+                </p>
+
+            </a>
+
+        </div>
+
+
+        <div class="section-title">
+            Notifications
+        </div>
+
+
+        <a
+            href="notifications.html"
+            style="text-decoration:none;color:inherit;"
+        >
+
+            <div class="notification-card">
+
+                <div class="notification-left">
+
+                    <div class="notification-icon">
+                        🔔
+                    </div>
+
+                    <div>
+
+                        <h4>
+                            Notifications
+                        </h4>
+
+                        <p>
+                            Medication and follow-up reminders
+                        </p>
+
+                    </div>
+
+                </div>
+
+                <div
+                    class="badge"
+                    id="notificationCount">
+                    0
+                </div>
+
+            </div>
+
+        </a>
+
+    </div>
+
+
+    <div class="bottom-nav">
+
+        <a
+            href="dashboard.html"
+            class="active"
+        >
+            <span>🏠</span>
+            Home
+        </a>
+
+        <a href="medications.html">
+            <span>💊</span>
+            Meds
+        </a>
+
+        <a href="followups.html">
+            <span>📅</span>
+            Visits
+        </a>
+
+        <a href="profile.html">
+            <span>👤</span>
+            Profile
+        </a>
+
+    </div>
+
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/app.js"></script>
+
+<script>
+
+const user = JSON.parse(
+    localStorage.getItem("tbcarelink_user")
+);
+
+if (!user || !user.patient_id) {
+    window.location.href = "index.html";
+} else {
+    loadDashboard();
+}
+
+async function loadDashboard() {
+
+    try {
+
+       const response = await fetch(
+    `${API_BASE}/dashboard.php?patient_id=` +
+    encodeURIComponent(user.patient_id)
+);
+        if (!response.ok) {
+            throw new Error("HTTP Error: " + response.status);
+        }
+
+        const data = await response.json();
+
+        if (!data.success) {
+            alert(data.message);
+            return;
+        }
+
+        // CURRENT NAME FROM DATABASE
+        document.getElementById("welcomeName").textContent =
+            "Hello, " + data.patient.fullname + " 👋";
+
+        // CURRENT PATIENT CODE FROM DATABASE
+        document.getElementById("patientCode").textContent =
+            "Patient Code: " + data.patient.patient_code;
+
+        // CURRENT TREATMENT STATUS FROM DATABASE
+        document.getElementById("treatmentStatus").textContent =
+            data.patient.treatment_status;
+
+        // NOTIFICATIONS
+        const notificationCount =
+            document.getElementById("notificationCount");
+
+        if (notificationCount) {
+            notificationCount.textContent =
+                data.notifications.unread;
+        }
+
+        // OPTIONAL: update localStorage with current database information
+        user.fullname = data.patient.fullname;
+        user.patient_code = data.patient.patient_code;
+
+        localStorage.setItem(
+            "tbcarelink_user",
+            JSON.stringify(user)
+        );
+
+    } catch (error) {
+
+        console.error("Dashboard Error:", error);
+
+        alert("Unable to load patient information.");
+
+    }
+}
+
+function logout() {
+
+    localStorage.removeItem("tbcarelink_user");
+
+    window.location.href = "index.html";
+}
+
+</script>
+
+</body>
+
+</html>

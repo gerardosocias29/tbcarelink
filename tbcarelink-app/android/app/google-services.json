@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "546920293111",
+    "project_id": "tb-carelink",
+    "storage_bucket": "tb-carelink.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:546920293111:android:d8e4a14a7e9de1432fe9f2",
+        "android_client_info": {
+          "package_name": "com.tbcarelink.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDVYbpoCPDPKKO0YDINMmk04-d-LNXnWXU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

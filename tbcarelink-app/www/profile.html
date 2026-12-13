@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>My Profile | TB CareLink</title>
+
+    <link
+        rel="icon"
+        type="image/png"
+        href="logo.png"
+    >
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #eaf3ee;
+        }
+
+        .app {
+            max-width: 430px;
+            min-height: 100vh;
+            margin: 0 auto;
+            background: #f8faf9;
+            padding-bottom: 85px;
+        }
+
+        .topbar {
+            background: #198754;
+            color: white;
+            padding: 22px 20px;
+            border-radius: 0 0 25px 25px;
+        }
+
+        .topbar h2 {
+            margin: 0;
+            font-size: 22px;
+        }
+
+        .topbar p {
+            margin: 7px 0 0;
+            opacity: .9;
+            font-size: 14px;
+        }
+
+        .content {
+            padding: 18px;
+        }
+
+        .profile-card {
+            background: white;
+            border-radius: 18px;
+            padding: 20px;
+            box-shadow: 0 4px 14px rgba(0,0,0,.08);
+        }
+
+        .profile-header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .profile-avatar {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 12px;
+            border-radius: 50%;
+            background: #d1e7dd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 38px;
+        }
+
+        .profile-header h3 {
+            margin: 0 0 5px;
+            color: #198754;
+        }
+
+        .profile-header p {
+            margin: 0;
+            color: #6c757d;
+            font-size: 14px;
+        }
+
+        .section-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #198754;
+            margin: 20px 0 12px;
+        }
+
+        .info-item {
+            border-bottom: 1px solid #eeeeee;
+            padding: 11px 0;
+        }
+
+        .info-item:last-child {
+            border-bottom: none;
+        }
+
+        .label {
+            font-size: 12px;
+            color: #6c757d;
+            margin-bottom: 4px;
+        }
+
+        .value {
+            font-size: 15px;
+            font-weight: 600;
+            color: #212529;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 7px 13px;
+            border-radius: 20px;
+            background: #d1e7dd;
+            color: #146c43;
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        .empty {
+            background: white;
+            padding: 30px 20px;
+            border-radius: 16px;
+            text-align: center;
+            color: #6c757d;
+        }
+
+        .bottom-nav {
+            position: fixed;
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: 0;
+            width: 100%;
+            max-width: 430px;
+            background: white;
+            border-top: 1px solid #dee2e6;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            padding: 10px 4px 8px;
+        }
+
+        .bottom-nav a {
+            text-align: center;
+            text-decoration: none;
+            color: #6c757d;
+            font-size: 12px;
+        }
+
+        .bottom-nav span {
+            display: block;
+            font-size: 22px;
+            margin-bottom: 3px;
+        }
+
+        .bottom-nav .active {
+            color: #198754;
+            font-weight: bold;
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+<div class="app">
+
+    <div class="topbar">
+
+        <h2>👤 My Profile</h2>
+
+        <p>
+            View your registered TB patient information.
+        </p>
+
+    </div>
+
+    <div class="content">
+
+        <div
+            id="profileContent"
+            class="empty"
+        >
+            Loading profile...
+        </div>
+
+    </div>
+
+    <div class="bottom-nav">
+
+        <a href="dashboard.html">
+            <span>🏠</span>
+            Home
+        </a>
+
+        <a href="medications.html">
+            <span>💊</span>
+            Meds
+        </a>
+
+        <a href="followups.html">
+            <span>📅</span>
+            Visits
+        </a>
+
+        <a
+            href="profile.html"
+            class="active"
+        >
+            <span>👤</span>
+            Profile
+        </a>
+
+
+</div>
+
+<!-- Centralized API Configuration -->
+<script src="js/config.js"></script>
+
+<script>
+
+const user = JSON.parse(
+    localStorage.getItem("tbcarelink_user")
+);
+
+if (!user || !user.patient_id) {
+
+    window.location.href = "index.html";
+
+} else {
+
+    loadProfile();
+
+}
+
+
+async function loadProfile() {
+
+    const container =
+        document.getElementById("profileContent");
+
+    try {
+
+       const response = await fetch(
+    `${API_BASE}/profile.php?patient_id=${encodeURIComponent(user.patient_id)}`
+);
+        if (!response.ok) {
+            throw new Error(
+                "HTTP Error: " + response.status
+            );
+        }
+
+        const data = await response.json();
+
+        if (!data.success) {
+
+            container.className = "empty";
+
+            container.textContent =
+                data.message;
+
+            return;
+        }
+
+        const p = data.patient;
+
+        const fullName = [
+            p.first_name,
+            p.middle_name,
+            p.last_name
+        ]
+        .filter(Boolean)
+        .join(" ");
+
+        container.className =
+            "profile-card";
+
+        container.innerHTML = `
+
+            <div class="profile-header">
+
+                <div class="profile-avatar">
+                    👤
+                </div>
+
+                <h3>
+                    ${fullName}
+                </h3>
+
+                <p>
+                    ${p.patient_code}
+                </p>
+
+            </div>
+
+            <div class="section-title">
+                Personal Information
+            </div>
+
+            <div class="info-item">
+                <div class="label">Sex</div>
+                <div class="value">${p.sex || "--"}</div>
+            </div>
+
+            <div class="info-item">
+                <div class="label">Birthdate</div>
+                <div class="value">${p.birthdate || "--"}</div>
+            </div>
+
+            <div class="info-item">
+                <div class="label">Age</div>
+                <div class="value">${p.age || "--"}</div>
+            </div>
+
+            <div class="info-item">
+                <div class="label">Address</div>
+                <div class="value">${p.address || "--"}</div>
+            </div>
+
+            <div class="info-item">
+                <div class="label">Barangay</div>
+                <div class="value">${p.barangay || "--"}</div>
+            </div>
+
+            <div class="info-item">
+                <div class="label">Contact Number</div>
+                <div class="value">${p.contact_number || "--"}</div>
+            </div>
+
+            <div class="section-title">
+                TB Treatment Information
+            </div>
+
+            <div class="info-item">
+                <div class="label">TB Classification</div>
+                <div class="value">
+                    ${p.tb_classification || "--"}
+                </div>
+            </div>
+
+            <div class="info-item">
+                <div class="label">Diagnosis Date</div>
+                <div class="value">
+                    ${p.diagnosis_date || "--"}
+                </div>
+            </div>
+
+            <div class="info-item">
+                <div class="label">Treatment Start</div>
+                <div class="value">
+                    ${p.treatment_start || "--"}
+                </div>
+            </div>
+
+            <div class="info-item">
+                <div class="label">Treatment End</div>
+                <div class="value">
+                    ${p.treatment_end || "--"}
+                </div>
+            </div>
+
+            <div class="info-item">
+                <div class="label">Treatment Status</div>
+
+                <div class="value">
+
+                    <span class="status">
+                        ${p.treatment_status || "--"}
+                    </span>
+
+                </div>
+
+            </div>
+
+        `;
+
+    } catch (error) {
+
+        console.error(
+            "Profile Error:",
+            error
+        );
+
+        container.className =
+            "empty";
+
+        container.textContent =
+            "Unable to load profile.";
+
+    }
+
+}
+
+</script>
+
+</body>
+</html>

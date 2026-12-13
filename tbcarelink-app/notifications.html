@@ -1,0 +1,103 @@
+
+<script src="js/config.js"></script>
+<script src="js/app.js"></script>
+<script src="push-notifications.js"></script>
+
+<script>
+const user = JSON.parse(
+    localStorage.getItem("tbcarelink_user")
+);
+
+if (!user || !user.patient_id) {
+    window.location.href = "index.html";
+} else {
+    loadNotifications();
+}
+
+async function loadNotifications() {
+    const container =
+        document.getElementById("notificationList");
+
+    if (!container) {
+        console.error("notificationList element not found");
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            `${API_BASE}/notifications.php?patient_id=${encodeURIComponent(user.patient_id)}`
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                "HTTP Error: " + response.status
+            );
+        }
+
+        const data = await response.json();
+
+        if (!data.success) {
+            throw new Error(
+                data.message || "Unable to load notifications."
+            );
+        }
+
+        displayNotifications(data.notifications);
+
+    } catch (error) {
+        console.error("Notification Error:", error);
+
+        container.textContent =
+            "Notification Error: " + error.message;
+    }
+}
+
+function displayNotifications(notifications) {
+    const container =
+        document.getElementById("notificationList");
+
+    container.innerHTML = "";
+
+    if (!notifications || notifications.length === 0) {
+        container.innerHTML = `
+            <div class="empty">
+                <div class="empty-icon">🔔</div>
+                <h3>No Notifications</h3>
+                <p>
+                    You currently have no treatment
+                    or follow-up notifications.
+                </p>
+            </div>
+        `;
+        return;
+    }
+
+    notifications.forEach(function(item) {
+        const card = document.createElement("div");
+
+        const unread = item.status === "Unread";
+
+        card.className = unread
+            ? "notification unread"
+            : "notification";
+
+        const body = document.createElement("div");
+        body.className = "notification-body";
+
+        const message = document.createElement("p");
+        message.textContent =
+            item.message || "TB CareLink notification";
+
+        const status = document.createElement("div");
+        status.className = "status";
+        status.textContent = unread
+            ? "● Unread"
+            : "✓ Read";
+
+        body.appendChild(message);
+        body.appendChild(status);
+        card.appendChild(body);
+        container.appendChild(card);
+    });
+}
+</script>

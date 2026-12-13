@@ -1,0 +1,456 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Notifications | TB CareLink</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #eaf3ee;
+}
+
+.app {
+    max-width: 430px;
+    min-height: 100vh;
+    margin: 0 auto;
+    background: #f8faf9;
+    padding-bottom: 90px;
+}
+
+.topbar {
+    background: #198754;
+    color: white;
+    padding: 22px 20px;
+    border-radius: 0 0 25px 25px;
+}
+
+.topbar h2 {
+    margin: 0;
+    font-size: 22px;
+}
+
+.topbar p {
+    margin: 7px 0 0;
+    font-size: 14px;
+    opacity: .9;
+}
+
+.content {
+    padding: 18px;
+}
+
+.notification {
+    width: 100%;
+    background: white;
+    border: none;
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 13px;
+    box-shadow: 0 4px 14px rgba(0,0,0,.07);
+    display: flex;
+    gap: 13px;
+    text-align: left;
+    cursor: pointer;
+    color: #212529;
+}
+
+.notification.unread {
+    border-left: 5px solid #198754;
+}
+
+.notification:focus-visible {
+    outline: 3px solid #198754;
+    outline-offset: 2px;
+}
+
+.icon {
+    width: 45px;
+    height: 45px;
+    min-width: 45px;
+    background: #d1e7dd;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 21px;
+}
+
+.notification-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.notification-title {
+    font-weight: bold;
+    margin: 0 0 7px;
+    font-size: 15px;
+}
+
+.notification-message {
+    margin: 0 0 9px;
+    line-height: 1.45;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.status {
+    font-size: 12px;
+    color: #6c757d;
+}
+
+.unread-label {
+    color: #198754;
+    font-weight: bold;
+}
+
+.read-label {
+    color: #6c757d;
+}
+
+.notification-date {
+    display: block;
+    margin-top: 7px;
+    font-size: 11px;
+    color: #6c757d;
+}
+
+.open-hint {
+    display: block;
+    margin-top: 9px;
+    font-size: 12px;
+    color: #198754;
+    font-weight: bold;
+}
+
+.empty {
+    background: white;
+    border-radius: 16px;
+    padding: 35px 20px;
+    text-align: center;
+    color: #6c757d;
+    box-shadow: 0 4px 14px rgba(0,0,0,.07);
+}
+
+.empty-icon {
+    font-size: 45px;
+    margin-bottom: 10px;
+}
+
+.bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 430px;
+    width: 100%;
+    background: white;
+    border-top: 1px solid #ddd;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 10px 4px 8px;
+}
+
+.bottom-nav a {
+    text-decoration: none;
+    text-align: center;
+    color: #6c757d;
+    font-size: 12px;
+}
+
+.bottom-nav span {
+    display: block;
+    font-size: 22px;
+    margin-bottom: 3px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+    <div class="topbar">
+        <h2>🔔 Notifications</h2>
+        <p>Treatment and follow-up reminders.</p>
+    </div>
+
+    <div class="content">
+
+        <div id="notificationList">
+            <div class="empty">
+                Loading notifications...
+            </div>
+        </div>
+
+    </div>
+
+    <div class="bottom-nav">
+
+        <a href="dashboard.html">
+            <span>🏠</span>
+            Home
+        </a>
+
+        <a href="medications.html">
+            <span>💊</span>
+            Meds
+        </a>
+
+        <a href="followups.html">
+            <span>📅</span>
+            Visits
+        </a>
+
+        <a href="profile.html">
+            <span>👤</span>
+            Profile
+        </a>
+
+    </div>
+
+</div>
+
+<script>
+const API_URL = "http://192.168.73.217/tbcarelink/api";
+
+const container = document.getElementById("notificationList");
+
+let user = null;
+let token = localStorage.getItem("tbcarelink_token");
+
+try {
+    user = JSON.parse(
+        localStorage.getItem("tbcarelink_user")
+    );
+} catch (error) {
+    console.error("Invalid saved user:", error);
+}
+
+// Check saved login information.
+if (!user || !user.patient_id || !token) {
+
+    window.location.href = "index.html";
+
+} else {
+
+    loadNotifications();
+
+}
+
+// Load notifications from the authenticated API.
+async function loadNotifications() {
+
+    try {
+
+        const response = await fetch(
+            API_URL + "/notifications.php",
+            {
+                method: "GET",
+                headers: {
+                    "Authorization": "Bearer " + token
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        if (response.status === 401) {
+
+            localStorage.removeItem("tbcarelink_token");
+            localStorage.removeItem("tbcarelink_user");
+
+            window.location.href = "index.html";
+            return;
+        }
+
+        if (!response.ok || !data.success) {
+
+            throw new Error(
+                data.message || "Unable to load notifications."
+            );
+        }
+
+        displayNotifications(data.notifications);
+
+    } catch (error) {
+
+        console.error("Notification Error:", error);
+
+        container.textContent =
+            "Unable to load notifications: " + error.message;
+
+    }
+}
+
+// Mark only the selected notification as Read.
+async function markAsRead(notificationId, button) {
+
+    button.disabled = true;
+
+    try {
+
+        const response = await fetch(
+            API_URL + "/notifications.php",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + token
+                },
+
+                body: JSON.stringify({
+                    notification_id: notificationId
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (response.status === 401) {
+
+            localStorage.removeItem("tbcarelink_token");
+            localStorage.removeItem("tbcarelink_user");
+
+            window.location.href = "index.html";
+            return;
+        }
+
+        if (!response.ok || !data.success) {
+
+            throw new Error(
+                data.message || "Unable to update notification."
+            );
+        }
+
+        await loadNotifications();
+
+    } catch (error) {
+
+        console.error("Mark as Read Error:", error);
+
+        alert(error.message);
+        button.disabled = false;
+
+    }
+}
+
+// Display notifications.
+function displayNotifications(notifications) {
+
+    container.innerHTML = "";
+
+    if (!Array.isArray(notifications) || notifications.length === 0) {
+
+        const empty = document.createElement("div");
+        empty.className = "empty";
+
+        const icon = document.createElement("div");
+        icon.className = "empty-icon";
+        icon.textContent = "🔔";
+
+        const heading = document.createElement("h3");
+        heading.textContent = "No Notifications";
+
+        const paragraph = document.createElement("p");
+        paragraph.textContent =
+            "You currently have no treatment or follow-up notifications.";
+
+        empty.append(icon, heading, paragraph);
+        container.appendChild(empty);
+
+        return;
+    }
+
+    notifications.forEach(function(item) {
+
+        const unread = item.status === "Unread";
+
+        const card = document.createElement("button");
+        card.type = "button";
+
+        card.className = unread
+            ? "notification unread"
+            : "notification";
+
+        const icon = document.createElement("div");
+        icon.className = "icon";
+        icon.textContent = "🔔";
+
+        const body = document.createElement("div");
+        body.className = "notification-body";
+
+        const title = document.createElement("p");
+        title.className = "notification-title";
+        title.textContent =
+            item.title || "TB CareLink Notification";
+
+        const message = document.createElement("p");
+        message.className = "notification-message";
+        message.textContent =
+            item.message || "No message available.";
+
+        const status = document.createElement("div");
+        status.className = "status";
+
+        if (unread) {
+
+            status.classList.add("unread-label");
+            status.textContent = "● Unread";
+
+        } else {
+
+            status.classList.add("read-label");
+            status.textContent = "✓ Read";
+
+        }
+
+        const date = document.createElement("small");
+        date.className = "notification-date";
+        date.textContent = item.created_at || "";
+
+        const hint = document.createElement("small");
+        hint.className = "open-hint";
+        hint.textContent = unread
+            ? "Tap to open and mark as Read"
+            : "Tap to view notification";
+
+        body.append(title, message, status, date, hint);
+        card.append(icon, body);
+
+        card.addEventListener("click", function() {
+
+            if (item.status === "Unread") {
+
+                markAsRead(item.notification_id, card);
+
+            } else {
+
+                alert(
+                    (item.title || "Notification") +
+                    "\n\n" +
+                    (item.message || "No message available.")
+                );
+
+            }
+
+        });
+
+        container.appendChild(card);
+
+    });
+
+}
+</script>
+
+</body>
+</html>
