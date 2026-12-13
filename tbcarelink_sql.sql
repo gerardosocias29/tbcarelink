@@ -41,7 +41,7 @@ CREATE TABLE `notifications` (
 
 LOCK TABLES `notifications` WRITE;
 /*!40000 ALTER TABLE `notifications` DISABLE KEYS */;
-INSERT INTO `notifications` VALUES (13,116,'Medication Reminder','Hello Lisame Sobiono, please remember to take your TB medication today as scheduled.','Unread','2026-10-01 00:51:13'),(14,116,'Follow-up Reminder','Hello Lisame Sobiono, please remember your scheduled follow-up visit at the GETAFE TB-DOTS Center.','Unread','2026-10-01 00:51:13'),(15,116,'Treatment Reminder','Please continue following your prescribed TB treatment and avoid missing your medication.','Unread','2026-10-01 00:51:13');
+INSERT INTO `notifications` VALUES (13,116,'Medication Reminder','Hello Lisame Sobiono, please remember to take your TB medication today as scheduled.','Unread','2026-10-01 00:51:13'),(14,116,'Follow-up Reminder','Hello Lisame Sobiono, please remember your scheduled follow-up visit at the GETAFE TB-DOTS Center.','Unread','2026-10-01 00:51:13'),(15,116,'Treatment Reminder','Please continue following your prescribed TB treatment and avoid missing your medication.','Unread','2026-10-01 00:51:13'),(16,116,'Treatment Reminder','Please continue following your prescribed TB treatment and avoid missing your medication.','Unread','2026-10-01 00:51:13');
 /*!40000 ALTER TABLE `notifications` ENABLE KEYS */;
 UNLOCK TABLES;
 
