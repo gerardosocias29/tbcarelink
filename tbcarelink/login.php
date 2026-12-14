@@ -12,34 +12,54 @@ if (isset($_POST['login'])) {
     $username = mysqli_real_escape_string($conn, $username);
     $password = mysqli_real_escape_string($conn, $password);
 
-    $query = "SELECT * FROM users
-              WHERE username='$username'
-              AND password='$password'
-              LIMIT 1";
+    $stmt = $conn->prepare("SELECT * FROM users WHERE username = ? LIMIT 1");
+    if (!$stmt) {
+        die("Database Error: " . $conn->error);
+    }
+    $stmt->bind_param("s", $username);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    $row = $result ? $result->fetch_assoc() : null;
+    $stmt->close();
 
-    $result = mysqli_query($conn, $query);
-
-    if (!$result) {
-        die("Database Error: " . mysqli_error($conn));
+    $passwordValid = false;
+    if ($row) {
+        $storedPassword = (string) $row['password'];
+        if (password_verify($password, $storedPassword)) {
+            $passwordValid = true;
+        } elseif (strlen($storedPassword) === 32 && ctype_xdigit($storedPassword) && hash_equals($storedPassword, md5($password))) {
+            $passwordValid = true;
+        } elseif (hash_equals($storedPassword, $password)) {
+            $passwordValid = true;
+        }
     }
 
-    if (mysqli_num_rows($result) == 1) {
-
-        $row = mysqli_fetch_assoc($result);
+    if ($row && $passwordValid) {
+        $role = trim((string) $row['role']);
+        if ($role === '' || strcasecmp($role, 'Staff') === 0) {
+            $role = 'Staff Nurse';
+            $fixRole = $conn->prepare("UPDATE users SET role = 'Staff Nurse' WHERE id = ?");
+            if ($fixRole) {
+                $uid = (int) $row['id'];
+                $fixRole->bind_param("i", $uid);
+                $fixRole->execute();
+                $fixRole->close();
+            }
+        }
 
         $_SESSION['user_id'] = $row['id'];
         $_SESSION['fullname'] = $row['fullname'];
-        $_SESSION['role'] = $row['role'];
+        $_SESSION['role'] = $role;
 
-        if ($row['role'] == "Administrator") {
+        if ($role === "Administrator") {
             header("Location: dashboard.php");
             exit();
 
-        } elseif ($row['role'] == "Staff Nurse") {
+        } elseif ($role === "Staff Nurse") {
             header("Location: staff_dashboard.php");
             exit();
 
-        } elseif ($row['role'] == "TB Patient") {
+        } elseif ($role === "TB Patient") {
             header("Location: tb_patient/patient_dashboard.php");
             exit();
 
