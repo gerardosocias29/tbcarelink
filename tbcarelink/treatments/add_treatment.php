@@ -263,13 +263,16 @@ if (isset($_POST['save'])) {
                                             <td class="fw-semibold"><?= htmlspecialchars($med['name'], ENT_QUOTES, 'UTF-8') ?></td>
                                             <td><span class="badge bg-light text-dark border"><?= htmlspecialchars($med['phase'], ENT_QUOTES, 'UTF-8') ?></span></td>
                                             <td>
-                                                <input
-                                                    type="text"
-                                                    name="med_dosage[<?= $idx ?>]"
-                                                    class="form-control form-control-sm med-dosage-input"
-                                                    data-idx="<?= $idx ?>"
-                                                    value="<?= htmlspecialchars($med['sample_dosage'], ENT_QUOTES, 'UTF-8') ?>"
-                                                >
+                                                <div class="d-flex gap-1">
+                                                    <input
+                                                        type="text"
+                                                        name="med_dosage[<?= $idx ?>]"
+                                                        class="form-control form-control-sm med-dosage-input"
+                                                        data-idx="<?= $idx ?>"
+                                                        value="<?= htmlspecialchars($med['sample_dosage'], ENT_QUOTES, 'UTF-8') ?>"
+                                                    >
+                                                    <button type="button" class="btn btn-sm btn-outline-danger remove-med-row" title="Remove">✕</button>
+                                                </div>
                                             </td>
                                         </tr>
                                         <?php endforeach; ?>
@@ -362,6 +365,16 @@ if (isset($_POST['save'])) {
         }
     });
 
+    tbody.addEventListener('click', function (e) {
+        if (e.target.classList.contains('remove-med-row')) {
+            const tr = e.target.closest('tr');
+            if (tr) {
+                tr.remove();
+                syncSummary();
+            }
+        }
+    });
+
     addBtn.addEventListener('click', function () {
         const idx = nextIdx++;
         const tr = document.createElement('tr');
@@ -383,14 +396,10 @@ if (isset($_POST['save'])) {
             <td>
                 <div class="d-flex gap-1">
                     <input type="text" name="med_dosage[${idx}]" class="form-control form-control-sm med-dosage-input" data-idx="${idx}" placeholder="e.g., 500 mg once daily">
-                    <button type="button" class="btn btn-sm btn-outline-danger remove-custom-med" title="Remove">✕</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger remove-med-row" title="Remove">✕</button>
                 </div>
             </td>
         `;
-        tr.querySelector('.remove-custom-med').addEventListener('click', function () {
-            tr.remove();
-            syncSummary();
-        });
         tbody.appendChild(tr);
         tr.querySelector('.custom-med-name').focus();
     });
