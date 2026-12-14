@@ -232,8 +232,9 @@ if (isset($_POST['save'])) {
                     <input type="text" id="medicines_given" name="medicines_given" class="form-control mb-2" placeholder="Auto-filled from checklist below or type custom medicines">
 
                     <div class="card border-success-subtle bg-white">
-                        <div class="card-header bg-success-subtle text-success-emphasis fw-semibold py-2">
-                            ✅ Medication Checklist with Sample Dosage
+                        <div class="card-header bg-success-subtle text-success-emphasis fw-semibold py-2 d-flex justify-content-between align-items-center">
+                            <span>✅ Medication Checklist with Sample Dosage</span>
+                            <button type="button" id="addCustomMedBtn" class="btn btn-sm btn-success">➕ Add Custom Medicine</button>
                         </div>
                         <div class="card-body p-2">
                             <div class="table-responsive">
@@ -246,7 +247,7 @@ if (isset($_POST['save'])) {
                                             <th>Dosage (Editable Sample)</th>
                                         </tr>
                                     </thead>
-                                    <tbody>
+                                    <tbody id="medChecklistBody">
                                         <?php foreach ($standardMedicines as $idx => $med): ?>
                                         <tr>
                                             <td class="text-center">
@@ -325,24 +326,74 @@ if (isset($_POST['save'])) {
 <script>
 (function () {
     const summaryInput = document.getElementById('medicines_given');
-    const checkboxes = document.querySelectorAll('.med-check-cb');
-    const dosageInputs = document.querySelectorAll('.med-dosage-input');
+    const tbody = document.getElementById('medChecklistBody');
+    const addBtn = document.getElementById('addCustomMedBtn');
+    let nextIdx = <?= count($standardMedicines) ?>;
 
     function syncSummary() {
         const items = [];
-        checkboxes.forEach(cb => {
-            if (cb.checked) {
+        document.querySelectorAll('.med-check-cb').forEach(cb => {
+            if (cb.checked && cb.value.trim() !== '') {
                 const idx = cb.getAttribute('data-idx');
                 const dosEl = document.querySelector('.med-dosage-input[data-idx="' + idx + '"]');
                 const dos = dosEl ? dosEl.value.trim() : '';
-                items.push(dos ? cb.value + ' (' + dos + ')' : cb.value);
+                items.push(dos ? cb.value.trim() + ' (' + dos + ')' : cb.value.trim());
             }
         });
         summaryInput.value = items.join('; ');
     }
 
-    checkboxes.forEach(cb => cb.addEventListener('change', syncSummary));
-    dosageInputs.forEach(inp => inp.addEventListener('input', syncSummary));
+    tbody.addEventListener('change', function (e) {
+        if (e.target.classList.contains('med-check-cb')) {
+            syncSummary();
+        }
+    });
+
+    tbody.addEventListener('input', function (e) {
+        if (e.target.classList.contains('med-dosage-input')) {
+            syncSummary();
+        } else if (e.target.classList.contains('custom-med-name')) {
+            const idx = e.target.getAttribute('data-idx');
+            const cb = document.querySelector('.med-check-cb[data-idx="' + idx + '"]');
+            if (cb) {
+                cb.value = e.target.value.trim();
+            }
+            syncSummary();
+        }
+    });
+
+    addBtn.addEventListener('click', function () {
+        const idx = nextIdx++;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td class="text-center">
+                <input class="form-check-input med-check-cb" type="checkbox" name="med_check[${idx}]" value="" data-idx="${idx}" checked>
+            </td>
+            <td>
+                <input type="text" class="form-control form-control-sm custom-med-name" data-idx="${idx}" placeholder="Enter medicine name" required>
+            </td>
+            <td>
+                <select name="med_phase[${idx}]" class="form-select form-select-sm">
+                    <option value="Intensive (Months 1-2)">Intensive (Months 1-2)</option>
+                    <option value="Continuation (Months 3-6)">Continuation (Months 3-6)</option>
+                    <option value="Supportive">Supportive</option>
+                    <option value="Custom">Custom</option>
+                </select>
+            </td>
+            <td>
+                <div class="d-flex gap-1">
+                    <input type="text" name="med_dosage[${idx}]" class="form-control form-control-sm med-dosage-input" data-idx="${idx}" placeholder="e.g., 500 mg once daily">
+                    <button type="button" class="btn btn-sm btn-outline-danger remove-custom-med" title="Remove">✕</button>
+                </div>
+            </td>
+        `;
+        tr.querySelector('.remove-custom-med').addEventListener('click', function () {
+            tr.remove();
+            syncSummary();
+        });
+        tbody.appendChild(tr);
+        tr.querySelector('.custom-med-name').focus();
+    });
 })();
 </script>
 
