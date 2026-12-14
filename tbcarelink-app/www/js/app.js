@@ -20,7 +20,6 @@ if (loginForm) {
         message.style.color = "#6c757d";
 
         try {
-            const API_BASE = "http://192.168.73.217/tbcarelink-app";
 
             console.log(
                 "Connecting to:",
