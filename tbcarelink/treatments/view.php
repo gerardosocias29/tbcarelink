@@ -45,13 +45,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $notice = "Generated $created monthly milestones for the 6-month treatment schedule.";
     } elseif (isset($_POST['update_schedule_status'])) {
         $schedId = (int) ($_POST['schedule_id'] ?? 0);
+        $newPhase = $_POST['schedule_phase'] ?? 'Intensive';
+        $newRegimen = trim($_POST['schedule_regimen'] ?? '');
+        $newDate = trim($_POST['schedule_date'] ?? '');
+        $newNotes = trim($_POST['schedule_notes'] ?? '');
         $newStatus = $_POST['schedule_status'] ?? 'Pending';
-        if (in_array($newStatus, ['Pending', 'Completed', 'Missed'], true)) {
-            $upd = $conn->prepare("UPDATE treatment_schedule SET status = ? WHERE id = ? AND patient_id = ?");
-            $upd->bind_param("sii", $newStatus, $schedId, $patientId);
+
+        if (
+            in_array($newPhase, ['Intensive', 'Continuation'], true) &&
+            in_array($newStatus, ['Pending', 'Completed', 'Missed'], true) &&
+            $newRegimen !== '' &&
+            $newDate !== ''
+        ) {
+            $upd = $conn->prepare("
+                UPDATE treatment_schedule
+                SET phase = ?, regimen = ?, scheduled_date = ?, notes = ?, status = ?
+                WHERE id = ? AND patient_id = ?
+            ");
+            $upd->bind_param("sssssii", $newPhase, $newRegimen, $newDate, $newNotes, $newStatus, $schedId, $patientId);
             $upd->execute();
             $upd->close();
             $notice = "Schedule milestone updated.";
+        } else {
+            $error = "Please provide a valid phase, regimen, date, and status.";
         }
     } elseif (isset($_POST['upload_document']) && isset($_FILES['doc_file'])) {
         $docType = trim($_POST['doc_type'] ?? 'Medical Certificate');
@@ -220,23 +236,42 @@ $docStmt->close();
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($scheduleList as $s): ?>
+                            <?php foreach ($scheduleList as $s): $fid = 'schedForm_' . (int) $s['id']; ?>
                                 <tr>
-                                    <td class="fw-bold">Month <?= (int) $s['month_number'] ?></td>
-                                    <td><?= htmlspecialchars($s['phase'], ENT_QUOTES, 'UTF-8') ?></td>
-                                    <td><?= htmlspecialchars($s['regimen'], ENT_QUOTES, 'UTF-8') ?></td>
-                                    <td><?= htmlspecialchars($s['scheduled_date'], ENT_QUOTES, 'UTF-8') ?></td>
-                                    <td class="small"><?= htmlspecialchars($s['notes'] ?? '', ENT_QUOTES, 'UTF-8') ?></td>
-                                    <td>
-                                        <form method="POST" class="d-flex gap-1">
+                                    <td class="fw-bold text-nowrap">
+                                        Month <?= (int) $s['month_number'] ?>
+                                        <form id="<?= $fid ?>" method="POST" class="d-none">
                                             <input type="hidden" name="schedule_id" value="<?= (int) $s['id'] ?>">
-                                            <select name="schedule_status" class="form-select form-select-sm" style="width:120px;">
+                                        </form>
+                                    </td>
+                                    <td>
+                                        <select form="<?= $fid ?>" name="schedule_phase" class="form-select form-select-sm" style="min-width:125px;">
+                                            <?php foreach (['Intensive', 'Continuation'] as $pOpt): ?>
+                                                <option value="<?= $pOpt ?>" <?= $s['phase'] === $pOpt ? 'selected' : '' ?>><?= $pOpt ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <input form="<?= $fid ?>" type="text" name="schedule_regimen" class="form-control form-control-sm" style="min-width:120px;"
+                                               value="<?= htmlspecialchars($s['regimen'], ENT_QUOTES, 'UTF-8') ?>" required>
+                                    </td>
+                                    <td>
+                                        <input form="<?= $fid ?>" type="date" name="schedule_date" class="form-control form-control-sm"
+                                               value="<?= htmlspecialchars($s['scheduled_date'], ENT_QUOTES, 'UTF-8') ?>" required>
+                                    </td>
+                                    <td>
+                                        <input form="<?= $fid ?>" type="text" name="schedule_notes" class="form-control form-control-sm" style="min-width:200px;"
+                                               value="<?= htmlspecialchars($s['notes'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                                    </td>
+                                    <td>
+                                        <div class="d-flex gap-1">
+                                            <select form="<?= $fid ?>" name="schedule_status" class="form-select form-select-sm" style="width:115px;">
                                                 <?php foreach (['Pending', 'Completed', 'Missed'] as $opt): ?>
                                                     <option value="<?= $opt ?>" <?= $s['status'] === $opt ? 'selected' : '' ?>><?= $opt ?></option>
                                                 <?php endforeach; ?>
                                             </select>
-                                            <button type="submit" name="update_schedule_status" class="btn btn-sm btn-success">Save</button>
-                                        </form>
+                                            <button form="<?= $fid ?>" type="submit" name="update_schedule_status" class="btn btn-sm btn-success">Save</button>
+                                        </div>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
