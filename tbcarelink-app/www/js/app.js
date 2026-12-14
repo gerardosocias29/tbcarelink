@@ -2,6 +2,16 @@
 const loginForm = document.getElementById("loginForm");
 
 if (loginForm) {
+    try {
+        const savedToken = localStorage.getItem("tbcarelink_token");
+        const savedUser = JSON.parse(localStorage.getItem("tbcarelink_user") || "null");
+        if (savedToken && savedUser && savedUser.patient_id) {
+            window.location.replace("dashboard.html");
+        }
+    } catch (e) {
+        localStorage.removeItem("tbcarelink_user");
+        localStorage.removeItem("tbcarelink_token");
+    }
 
     loginForm.addEventListener("submit", async function (event) {
 
