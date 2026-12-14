@@ -1,7 +1,8 @@
+<?php require_once __DIR__ . '/env.php'; ?>
 <div class="sidebar-header">
 
     <img
-        src="/tbcarelink/images/logo.png"
+        src="<?= htmlspecialchars(appUrl('/images/logo.png'), ENT_QUOTES, 'UTF-8') ?>"
         class="logo"
         alt="TB CareLink Logo"
     >

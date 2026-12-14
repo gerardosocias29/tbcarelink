@@ -67,11 +67,12 @@
 
 <div class="sidebar">
 
+<?php require_once __DIR__ . '/env.php'; ?>
     <!-- LOGO AREA -->
     <div class="sidebar-header">
 
         <img
-            src="/tbcarelink/images/logo.png"
+            src="<?= htmlspecialchars(appUrl('/images/logo.png'), ENT_QUOTES, 'UTF-8') ?>"
             class="logo"
             alt="TB CareLink Logo"
         >
@@ -92,13 +93,13 @@
             $_SESSION['role'] === "Staff Nurse"
         ) { ?>
 
-            <a href="/tbcarelink/staff_dashboard.php">
+            <a href="<?= htmlspecialchars(appUrl('/staff_dashboard.php'), ENT_QUOTES, 'UTF-8') ?>">
                 🏠 Dashboard
             </a>
 
         <?php } else { ?>
 
-            <a href="/tbcarelink/dashboard.php">
+            <a href="<?= htmlspecialchars(appUrl('/dashboard.php'), ENT_QUOTES, 'UTF-8') ?>">
                 🏠 Dashboard
             </a>
 
@@ -106,7 +107,7 @@
 
 
         <!-- ACTIVE PATIENTS -->
-        <a href="/tbcarelink/patients/index.php">
+        <a href="<?= htmlspecialchars(appUrl('/patients/index.php'), ENT_QUOTES, 'UTF-8') ?>">
             👨‍⚕️ TB Patients
         </a>
 
@@ -117,25 +118,25 @@
             $_SESSION['role'] === "Administrator"
         ) { ?>
 
-            <a href="/tbcarelink/patients/archived.php">
+            <a href="<?= htmlspecialchars(appUrl('/patients/archived.php'), ENT_QUOTES, 'UTF-8') ?>">
                 📦 Archived Patients
             </a>
 
         <?php } ?>
 
         <?php if (($_SESSION['role'] ?? '') === 'Administrator'): ?>
-    <a href="/tbcarelink/predictive_analytics.php">📊 Follow-up Analytics</a>
+    <a href="<?= htmlspecialchars(appUrl('/predictive_analytics.php'), ENT_QUOTES, 'UTF-8') ?>">📊 Follow-up Analytics</a>
 <?php endif; ?>
 
 
         <!-- TREATMENTS -->
-        <a href="/tbcarelink/treatments/index.php">
+        <a href="<?= htmlspecialchars(appUrl('/treatments/index.php'), ENT_QUOTES, 'UTF-8') ?>">
             💊 Treatments
         </a>
 
 
         <!-- REPORTS -->
-        <a href="/tbcarelink/reports/index.php">
+        <a href="<?= htmlspecialchars(appUrl('/reports/index.php'), ENT_QUOTES, 'UTF-8') ?>">
             📄 Reports
         </a>
 
@@ -146,7 +147,7 @@
             $_SESSION['role'] === "Administrator"
         ) { ?>
 
-            <a href="/tbcarelink/users/index.php">
+            <a href="<?= htmlspecialchars(appUrl('/users/index.php'), ENT_QUOTES, 'UTF-8') ?>">
                 👤 Users
             </a>
 
@@ -154,7 +155,7 @@
 
 
         <!-- LOGOUT -->
-        <a href="/tbcarelink/logout.php">
+        <a href="<?= htmlspecialchars(appUrl('/logout.php'), ENT_QUOTES, 'UTF-8') ?>">
             🚪 Logout
         </a>
 

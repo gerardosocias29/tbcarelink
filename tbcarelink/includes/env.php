@@ -61,3 +61,35 @@ function envValue(string $key, $default = null)
 }
 
 loadEnvFile(dirname(__DIR__) . '/.env');
+
+function appBasePath(): string
+{
+    static $basePath = null;
+    if ($basePath !== null) {
+        return $basePath;
+    }
+
+    $appUrl = (string) envValue('APP_URL', '');
+    if ($appUrl !== '') {
+        $path = parse_url($appUrl, PHP_URL_PATH);
+        $basePath = $path ? rtrim($path, '/') : '';
+        return $basePath;
+    }
+
+    $docRoot = isset($_SERVER['DOCUMENT_ROOT']) ? realpath($_SERVER['DOCUMENT_ROOT']) : false;
+    $appRoot = realpath(dirname(__DIR__));
+    if ($docRoot && $appRoot && strpos($appRoot, $docRoot) === 0) {
+        $rel = str_replace('\\', '/', substr($appRoot, strlen($docRoot)));
+        $basePath = $rel === '' ? '' : '/' . ltrim($rel, '/');
+        return $basePath;
+    }
+
+    $basePath = '';
+    return $basePath;
+}
+
+function appUrl(string $path = ''): string
+{
+    $cleanPath = '/' . ltrim($path, '/');
+    return appBasePath() . $cleanPath;
+}

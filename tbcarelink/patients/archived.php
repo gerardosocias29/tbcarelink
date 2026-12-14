@@ -79,7 +79,7 @@ $patients = mysqli_query($conn, $sql);
         }
     </style>
 </head>
-<link rel="icon" type="image/png" href="/tbcarelink/images/logo.png">
+<link rel="icon" type="image/png" href="<?= htmlspecialchars(appUrl('/images/logo.png'), ENT_QUOTES, 'UTF-8') ?>">
 
 <body>
 
