@@ -7,6 +7,9 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 include("../includes/connection.php");
+require_once("../includes/clinical_helpers.php");
+ensureClinicalTables($conn);
+$standardMedicines = getStandardTbMedicines();
 
 $patients = mysqli_query(
     $conn,
@@ -63,6 +66,24 @@ if (isset($_POST['save'])) {
 
         $weight = ($weight_input !== '') ? (float) $weight_input : null;
         $next_visit = ($next_visit_input !== '') ? $next_visit_input : null;
+        $auto_schedule = isset($_POST['auto_schedule']);
+        if ($auto_schedule && $next_visit === null && $visit_date !== '') {
+            $next_visit = date('Y-m-d', strtotime('+1 month', strtotime($visit_date)));
+        }
+
+        $selected_meds = $_POST['med_check'] ?? [];
+        $med_dosages = $_POST['med_dosage'] ?? [];
+        $med_phases = $_POST['med_phase'] ?? [];
+
+        if ($medicines_given === '' && !empty($selected_meds)) {
+            $summaryParts = [];
+            foreach ($selected_meds as $idx => $medName) {
+                $dos = trim($med_dosages[$idx] ?? '');
+                $summaryParts[] = $dos !== '' ? "$medName ($dos)" : $medName;
+            }
+            $medicines_given = implode('; ', $summaryParts);
+        }
+
         $medicines_given = ($medicines_given !== '') ? $medicines_given : null;
         $remarks = ($remarks !== '') ? $remarks : null;
 
@@ -96,9 +117,36 @@ if (isset($_POST['save'])) {
             );
 
             if (mysqli_stmt_execute($insert)) {
+                $new_treatment_id = (int) mysqli_insert_id($conn);
+
+                if (!empty($selected_meds) && is_array($selected_meds)) {
+                    $medIns = $conn->prepare("
+                        INSERT INTO treatment_medications
+                            (treatment_id, patient_id, medicine_name, dosage, phase)
+                        VALUES (?, ?, ?, ?, ?)
+                    ");
+                    if ($medIns) {
+                        foreach ($selected_meds as $idx => $medName) {
+                            $mName = trim((string) $medName);
+                            $mDosage = trim((string) ($med_dosages[$idx] ?? ''));
+                            $mPhase = trim((string) ($med_phases[$idx] ?? ''));
+                            if ($mName !== '') {
+                                $medIns->bind_param("iisss", $new_treatment_id, $patient_id, $mName, $mDosage, $mPhase);
+                                $medIns->execute();
+                            }
+                        }
+                        $medIns->close();
+                    }
+                }
+
+                if ($auto_schedule && $visit_date !== '') {
+                    $replaceSchedule = isset($_POST['replace_schedule']);
+                    generateSixMonthSchedule($conn, $patient_id, $new_treatment_id, $visit_date, $replaceSchedule);
+                }
+
                 echo "<script>
                     alert('Treatment record saved successfully!');
-                    window.location = 'index.php';
+                    window.location = 'view.php?id=' + $new_treatment_id;
                 </script>";
                 exit();
             } else {
@@ -180,8 +228,55 @@ if (isset($_POST['save'])) {
                 </div>
 
                 <div class="mb-3">
-                    <label for="medicines_given" class="form-label">Medicines Given</label>
-                    <input type="text" id="medicines_given" name="medicines_given" class="form-control">
+                    <label for="medicines_given" class="form-label fw-semibold">Medicines Given (Summary)</label>
+                    <input type="text" id="medicines_given" name="medicines_given" class="form-control mb-2" placeholder="Auto-filled from checklist below or type custom medicines">
+
+                    <div class="card border-success-subtle bg-white">
+                        <div class="card-header bg-success-subtle text-success-emphasis fw-semibold py-2">
+                            ✅ Medication Checklist with Sample Dosage
+                        </div>
+                        <div class="card-body p-2">
+                            <div class="table-responsive">
+                                <table class="table table-sm align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th style="width:40px;">Select</th>
+                                            <th>Medicine</th>
+                                            <th>Phase</th>
+                                            <th>Dosage (Editable Sample)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($standardMedicines as $idx => $med): ?>
+                                        <tr>
+                                            <td class="text-center">
+                                                <input
+                                                    class="form-check-input med-check-cb"
+                                                    type="checkbox"
+                                                    name="med_check[<?= $idx ?>]"
+                                                    value="<?= htmlspecialchars($med['name'], ENT_QUOTES, 'UTF-8') ?>"
+                                                    data-idx="<?= $idx ?>"
+                                                >
+                                                <input type="hidden" name="med_phase[<?= $idx ?>]" value="<?= htmlspecialchars($med['phase'], ENT_QUOTES, 'UTF-8') ?>">
+                                            </td>
+                                            <td class="fw-semibold"><?= htmlspecialchars($med['name'], ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td><span class="badge bg-light text-dark border"><?= htmlspecialchars($med['phase'], ENT_QUOTES, 'UTF-8') ?></span></td>
+                                            <td>
+                                                <input
+                                                    type="text"
+                                                    name="med_dosage[<?= $idx ?>]"
+                                                    class="form-control form-control-sm med-dosage-input"
+                                                    data-idx="<?= $idx ?>"
+                                                    value="<?= htmlspecialchars($med['sample_dosage'], ENT_QUOTES, 'UTF-8') ?>"
+                                                >
+                                            </td>
+                                        </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="mb-3">
@@ -192,6 +287,18 @@ if (isset($_POST['save'])) {
                 <div class="mb-3">
                     <label for="next_visit" class="form-label">Next Visit</label>
                     <input type="date" id="next_visit" name="next_visit" class="form-control">
+                    <div class="form-check mt-2">
+                        <input class="form-check-input" type="checkbox" id="auto_schedule" name="auto_schedule" value="1" checked>
+                        <label class="form-check-label fw-semibold text-success" for="auto_schedule">
+                            📅 Automatically generate 6-month TB-DOTS treatment schedule (Months 1–2 Intensive, Months 3–6 Continuation)
+                        </label>
+                    </div>
+                    <div class="form-check mt-1">
+                        <input class="form-check-input" type="checkbox" id="replace_schedule" name="replace_schedule" value="1">
+                        <label class="form-check-label text-muted small" for="replace_schedule">
+                            Regenerate schedule if patient already has one
+                        </label>
+                    </div>
                 </div>
 
                 <div class="mb-3">
@@ -214,6 +321,30 @@ if (isset($_POST['save'])) {
         </div>
     </div>
 </div>
+
+<script>
+(function () {
+    const summaryInput = document.getElementById('medicines_given');
+    const checkboxes = document.querySelectorAll('.med-check-cb');
+    const dosageInputs = document.querySelectorAll('.med-dosage-input');
+
+    function syncSummary() {
+        const items = [];
+        checkboxes.forEach(cb => {
+            if (cb.checked) {
+                const idx = cb.getAttribute('data-idx');
+                const dosEl = document.querySelector('.med-dosage-input[data-idx="' + idx + '"]');
+                const dos = dosEl ? dosEl.value.trim() : '';
+                items.push(dos ? cb.value + ' (' + dos + ')' : cb.value);
+            }
+        });
+        summaryInput.value = items.join('; ');
+    }
+
+    checkboxes.forEach(cb => cb.addEventListener('change', syncSummary));
+    dosageInputs.forEach(inp => inp.addEventListener('input', syncSummary));
+})();
+</script>
 
 </body>
 </html>

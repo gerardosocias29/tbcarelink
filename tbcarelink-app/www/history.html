@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Treatment History | TB CareLink</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: Arial, sans-serif; background: #eaf3ee; }
+        .app { max-width: 430px; min-height: 100vh; margin: 0 auto; background: #f8faf9; padding-bottom: 85px; }
+        .topbar { background: #198754; color: white; padding: 22px 20px; border-radius: 0 0 25px 25px; }
+        .topbar h2 { margin: 0; font-size: 21px; }
+        .topbar p { margin: 6px 0 0; opacity: 0.9; font-size: 13px; }
+        .content { padding: 18px; }
+        .card { background: white; border-radius: 16px; padding: 16px; margin-bottom: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.07); }
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 14px; font-size: 11px; font-weight: 700; background: #d1e7dd; color: #146c43; }
+        .sched-row { padding: 10px 0; border-bottom: 1px solid #eef2ef; }
+        .sched-row:last-child { border-bottom: none; }
+        .visit-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .med-pill { background: #f1f8f4; border-left: 3px solid #198754; padding: 6px 10px; border-radius: 6px; margin-top: 6px; font-size: 12px; }
+        .bottom-nav { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 430px; background: white; border-top: 1px solid #dee2e6; display: grid; grid-template-columns: repeat(4, 1fr); padding: 10px 4px 8px; }
+        .bottom-nav a { text-align: center; text-decoration: none; color: #6c757d; font-size: 12px; }
+        .bottom-nav a span { display: block; margin-bottom: 3px; font-size: 20px; }
+        .bottom-nav .active { color: #198754; font-weight: 700; }
+    </style>
+</head>
+<body>
+<div class="app">
+    <div class="topbar">
+        <h2>📋 Treatment History</h2>
+        <p>6-Month Schedule &amp; Records Per Visit</p>
+    </div>
+
+    <div class="content">
+        <div class="card">
+            <strong style="color:#198754;display:block;margin-bottom:8px;">📅 6-Month Treatment Schedule</strong>
+            <div id="scheduleBox">Loading schedule...</div>
+        </div>
+
+        <h4 style="margin:14px 4px 10px;color:#1f2937;">🩺 Treatment Records Per Visit</h4>
+        <div id="visitsBox">Loading visit records...</div>
+    </div>
+
+    <nav class="bottom-nav">
+        <a href="dashboard.html"><span>🏠</span>Home</a>
+        <a href="checklist.html"><span>✅</span>Checklist</a>
+        <a href="documents.html"><span>📎</span>Docs</a>
+        <a href="history.html" class="active"><span>📋</span>History</a>
+    </nav>
+</div>
+
+<script src="js/config.js"></script>
+<script>
+const user = JSON.parse(localStorage.getItem("tbcarelink_user") || "null");
+if (!user || !user.patient_id) {
+    window.location.href = "index.html";
+}
+
+async function loadHistory() {
+    try {
+        const res = await fetch(`${API_BASE}/treatment_history.php?patient_id=${encodeURIComponent(user.patient_id)}`);
+        const data = await res.json();
+        if (!data.success) {
+            document.getElementById("scheduleBox").textContent = data.message || "Failed to load.";
+            return;
+        }
+        renderSchedule(data.schedule || []);
+        renderVisits(data.visits || []);
+    } catch (err) {
+        document.getElementById("scheduleBox").textContent = "Unable to connect to server.";
+    }
+}
+
+function renderSchedule(schedule) {
+    const box = document.getElementById("scheduleBox");
+    if (!schedule.length) {
+        box.innerHTML = "<p style='color:#6c757d;margin:0;font-size:13px;'>No 6-month schedule assigned yet.</p>";
+        return;
+    }
+    box.innerHTML = schedule.map(s => `
+        <div class="sched-row">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong>Month ${Number(s.month_number)} (${escapeHtml(s.phase)})</strong>
+                <span class="badge">${escapeHtml(s.status)}</span>
+            </div>
+            <div style="font-size:13px;color:#198754;margin-top:3px;">${escapeHtml(s.regimen)} • ${escapeHtml(s.scheduled_date)}</div>
+            <div style="font-size:12px;color:#6c757d;margin-top:2px;">${escapeHtml(s.notes || "")}</div>
+        </div>
+    `).join("");
+}
+
+function renderVisits(visits) {
+    const box = document.getElementById("visitsBox");
+    if (!visits.length) {
+        box.innerHTML = "<div class='card'>No visit records found.</div>";
+        return;
+    }
+    box.innerHTML = visits.map(v => {
+        const medsHtml = (v.medications || []).map(m => `
+            <div class="med-pill">
+                <strong>${escapeHtml(m.medicine_name)}</strong><br>
+                <span>${escapeHtml(m.dosage || "")}</span>
+            </div>
+        `).join("");
+
+        return `
+            <div class="card">
+                <div class="visit-title">
+                    <strong style="color:#198754;">Visit: ${escapeHtml(v.visit_date)}</strong>
+                    <span class="badge">${escapeHtml(v.treatment_status)}</span>
+                </div>
+                <div style="font-size:13px;color:#495057;">
+                    <strong>Weight:</strong> ${v.weight ? escapeHtml(v.weight) + " kg" : "—"}<br>
+                    <strong>Medicines:</strong> ${escapeHtml(v.medicines_given || "—")}<br>
+                    <strong>Remarks:</strong> ${escapeHtml(v.remarks || "—")}<br>
+                    <strong>Next Visit:</strong> ${escapeHtml(v.next_visit || "—")}
+                </div>
+                ${medsHtml}
+            </div>
+        `;
+    }).join("");
+}
+
+function escapeHtml(str) {
+    return String(str || "").replace(/[&<>"']/g, s => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[s]));
+}
+
+loadHistory();
+</script>
+</body>
+</html>

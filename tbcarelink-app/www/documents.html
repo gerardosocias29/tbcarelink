@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Documents &amp; Scans | TB CareLink</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: Arial, sans-serif; background: #eaf3ee; }
+        .app { max-width: 430px; min-height: 100vh; margin: 0 auto; background: #f8faf9; padding-bottom: 85px; }
+        .topbar { background: #198754; color: white; padding: 22px 20px; border-radius: 0 0 25px 25px; }
+        .topbar h2 { margin: 0; font-size: 21px; }
+        .topbar p { margin: 6px 0 0; opacity: 0.9; font-size: 13px; }
+        .content { padding: 18px; }
+        .card { background: white; border-radius: 16px; padding: 16px; margin-bottom: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.07); }
+        label { display: block; font-size: 12px; color: #495057; font-weight: 700; margin: 10px 0 4px; }
+        input, select, textarea { width: 100%; padding: 10px 12px; border: 1px solid #ced4da; border-radius: 10px; font-size: 14px; }
+        .btn { width: 100%; margin-top: 12px; padding: 12px; border: none; border-radius: 12px; background: #198754; color: white; font-weight: 700; font-size: 15px; cursor: pointer; }
+        .doc-item { padding: 12px 0; border-bottom: 1px solid #eef2ef; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .doc-item:last-child { border-bottom: none; }
+        .badge { display: inline-block; padding: 3px 8px; border-radius: 12px; background: #d1e7dd; color: #146c43; font-size: 11px; font-weight: 700; }
+        .view-link { text-decoration: none; background: #e9f5ee; color: #198754; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+        .bottom-nav { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 430px; background: white; border-top: 1px solid #dee2e6; display: grid; grid-template-columns: repeat(4, 1fr); padding: 10px 4px 8px; }
+        .bottom-nav a { text-align: center; text-decoration: none; color: #6c757d; font-size: 12px; }
+        .bottom-nav a span { display: block; margin-bottom: 3px; font-size: 20px; }
+        .bottom-nav .active { color: #198754; font-weight: 700; }
+    </style>
+</head>
+<body>
+<div class="app">
+    <div class="topbar">
+        <h2>📎 Documents &amp; Scanned Files</h2>
+        <p>Attach lab results, X-rays, or scan documents</p>
+    </div>
+
+    <div class="content">
+        <div class="card">
+            <strong style="color:#198754;">Attach / Scan Document</strong>
+            <form id="uploadForm">
+                <label for="docType">Document Type</label>
+                <select id="docType">
+                    <option value="Scanned Document">Scanned Document</option>
+                    <option value="Lab Result">Lab Result</option>
+                    <option value="Chest X-Ray">Chest X-Ray</option>
+                    <option value="Sputum Test">Sputum Test</option>
+                    <option value="Prescription">Prescription</option>
+                    <option value="Other">Other</option>
+                </select>
+
+                <label for="docTitle">Document Title</label>
+                <input type="text" id="docTitle" placeholder="e.g., Sputum Result Month 2" required>
+
+                <label for="docFile">Select File or Scan with Camera</label>
+                <input type="file" id="docFile" accept="image/*,application/pdf" capture="environment" required>
+
+                <label for="docNotes">Notes (Optional)</label>
+                <input type="text" id="docNotes" placeholder="Short description">
+
+                <button type="submit" class="btn" id="uploadBtn">⬆️ Upload &amp; Attach</button>
+            </form>
+            <div id="uploadMsg" style="margin-top:8px;font-size:13px;"></div>
+        </div>
+
+        <div class="card">
+            <strong style="color:#198754;display:block;margin-bottom:8px;">Attached Documents &amp; Certificates</strong>
+            <div id="docsList">Loading documents...</div>
+        </div>
+    </div>
+
+    <nav class="bottom-nav">
+        <a href="dashboard.html"><span>🏠</span>Home</a>
+        <a href="checklist.html"><span>✅</span>Checklist</a>
+        <a href="documents.html" class="active"><span>📎</span>Docs</a>
+        <a href="history.html"><span>📋</span>History</a>
+    </nav>
+</div>
+
+<script src="js/config.js"></script>
+<script>
+const user = JSON.parse(localStorage.getItem("tbcarelink_user") || "null");
+if (!user || !user.patient_id) {
+    window.location.href = "index.html";
+}
+
+const SITE_BASE = API_BASE.replace(/\/api\/?$/, "");
+
+async function loadDocuments() {
+    const listEl = document.getElementById("docsList");
+    try {
+        const res = await fetch(`${API_BASE}/documents.php?patient_id=${encodeURIComponent(user.patient_id)}`);
+        const data = await res.json();
+        if (!data.success) {
+            listEl.textContent = data.message || "Unable to load documents.";
+            return;
+        }
+
+        const docs = data.documents || [];
+        const certs = data.certificates || [];
+
+        if (!docs.length && !certs.length) {
+            listEl.innerHTML = "<p style='color:#6c757d;margin:0;font-size:13px;'>No documents attached yet.</p>";
+            return;
+        }
+
+        let html = "";
+        certs.forEach(c => {
+            html += `
+                <div class="doc-item">
+                    <div>
+                        <span class="badge">Medical Certificate</span>
+                        <div style="font-weight:700;margin-top:4px;">Treatment Completion (${escapeHtml(c.visit_date)})</div>
+                        <div style="font-size:12px;color:#6c757d;">${escapeHtml(c.medicines_given || "TB-DOTS Regimen")}</div>
+                    </div>
+                    <span class="badge">Completed</span>
+                </div>
+            `;
+        });
+
+        docs.forEach(d => {
+            const fileUrl = `${SITE_BASE}/${d.file_path}`;
+            html += `
+                <div class="doc-item">
+                    <div>
+                        <span class="badge">${escapeHtml(d.doc_type)}</span>
+                        <div style="font-weight:700;margin-top:4px;">${escapeHtml(d.title)}</div>
+                        <div style="font-size:11px;color:#6c757d;">By ${escapeHtml(d.uploaded_by)} • ${escapeHtml(d.created_at)}</div>
+                    </div>
+                    <a href="${fileUrl}" target="_blank" class="view-link">View</a>
+                </div>
+            `;
+        });
+
+        listEl.innerHTML = html;
+    } catch (err) {
+        listEl.textContent = "Connection error loading documents.";
+    }
+}
+
+document.getElementById("uploadForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    const fileInput = document.getElementById("docFile");
+    const file = fileInput.files[0];
+    if (!file) return;
+
+    const btn = document.getElementById("uploadBtn");
+    const msg = document.getElementById("uploadMsg");
+    btn.disabled = true;
+    msg.textContent = "Uploading...";
+    msg.style.color = "#6c757d";
+
+    const reader = new FileReader();
+    reader.onload = async function () {
+        try {
+            const res = await fetch(`${API_BASE}/documents.php`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    patient_id: user.patient_id,
+                    doc_type: document.getElementById("docType").value,
+                    title: document.getElementById("docTitle").value.trim(),
+                    notes: document.getElementById("docNotes").value.trim(),
+                    file_name: file.name,
+                    mime_type: file.type,
+                    file_base64: reader.result
+                })
+            });
+            const data = await res.json();
+            if (data.success) {
+                msg.textContent = "Document attached successfully!";
+                msg.style.color = "#198754";
+                document.getElementById("uploadForm").reset();
+                loadDocuments();
+            } else {
+                msg.textContent = data.message || "Upload failed.";
+                msg.style.color = "red";
+            }
+        } catch (err) {
+            msg.textContent = "Upload error. Check connection.";
+            msg.style.color = "red";
+        } finally {
+            btn.disabled = false;
+        }
+    };
+    reader.readAsDataURL(file);
+});
+
+function escapeHtml(str) {
+    return String(str || "").replace(/[&<>"']/g, s => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[s]));
+}
+
+loadDocuments();
+</script>
+</body>
+</html>

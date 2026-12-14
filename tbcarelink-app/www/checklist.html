@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Medication Checklist | TB CareLink</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: Arial, sans-serif; background: #eaf3ee; }
+        .app { max-width: 430px; min-height: 100vh; margin: 0 auto; background: #f8faf9; padding-bottom: 85px; }
+        .topbar { background: #198754; color: white; padding: 22px 20px; border-radius: 0 0 25px 25px; }
+        .topbar h2 { margin: 0; font-size: 21px; }
+        .topbar p { margin: 6px 0 0; opacity: 0.9; font-size: 13px; }
+        .content { padding: 18px; }
+        .card { background: white; border-radius: 16px; padding: 16px; margin-bottom: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.07); }
+        .check-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid #eef2ef; }
+        .check-item:last-child { border-bottom: none; }
+        .check-item input[type="checkbox"] { width: 22px; height: 22px; accent-color: #198754; margin-top: 2px; cursor: pointer; }
+        .med-name { font-weight: 700; color: #212529; font-size: 15px; }
+        .med-dosage { font-size: 13px; color: #198754; margin-top: 3px; }
+        .med-time { font-size: 11px; color: #6c757d; margin-top: 3px; }
+        .progress-pill { display: inline-block; background: #d1e7dd; color: #146c43; padding: 6px 12px; border-radius: 20px; font-weight: 700; font-size: 13px; }
+        .notes-input { width: 100%; padding: 10px 12px; border: 1px solid #ced4da; border-radius: 10px; font-size: 14px; margin-top: 8px; }
+        .hist-row { font-size: 13px; padding: 8px 0; border-bottom: 1px solid #f1f3f5; display: flex; justify-content: space-between; }
+        .hist-row:last-child { border-bottom: none; }
+        .bottom-nav { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 430px; background: white; border-top: 1px solid #dee2e6; display: grid; grid-template-columns: repeat(4, 1fr); padding: 10px 4px 8px; }
+        .bottom-nav a { text-align: center; text-decoration: none; color: #6c757d; font-size: 12px; }
+        .bottom-nav a span { display: block; margin-bottom: 3px; font-size: 20px; }
+        .bottom-nav .active { color: #198754; font-weight: 700; }
+    </style>
+</head>
+<body>
+<div class="app">
+    <div class="topbar">
+        <h2>✅ Daily Medication Checklist</h2>
+        <p id="todayLabel">Record your daily TB medication intake</p>
+    </div>
+
+    <div class="content">
+        <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <strong style="color:#198754;">Today's Intake</strong>
+                <span class="progress-pill" id="progressPill">0 / 0 taken</span>
+            </div>
+            <div id="checklistBox">Loading checklist...</div>
+            <input type="text" id="dailyNotes" class="notes-input" placeholder="Optional note (e.g., taken after breakfast)">
+        </div>
+
+        <div class="card">
+            <strong style="color:#198754;display:block;margin-bottom:8px;">Recent Intake History</strong>
+            <div id="historyBox">Loading history...</div>
+        </div>
+    </div>
+
+    <nav class="bottom-nav">
+        <a href="dashboard.html"><span>🏠</span>Home</a>
+        <a href="checklist.html" class="active"><span>✅</span>Checklist</a>
+        <a href="documents.html"><span>📎</span>Docs</a>
+        <a href="history.html"><span>📋</span>History</a>
+    </nav>
+</div>
+
+<script src="js/config.js"></script>
+<script>
+const user = JSON.parse(localStorage.getItem("tbcarelink_user") || "null");
+if (!user || !user.patient_id) {
+    window.location.href = "index.html";
+}
+
+let currentDate = new Date().toISOString().slice(0, 10);
+
+async function loadChecklist() {
+    try {
+        const res = await fetch(`${API_BASE}/daily_checklist.php?patient_id=${encodeURIComponent(user.patient_id)}&date=${encodeURIComponent(currentDate)}`);
+        const data = await res.json();
+        if (!data.success) {
+            document.getElementById("checklistBox").textContent = data.message || "Failed to load checklist.";
+            return;
+        }
+        currentDate = data.date;
+        document.getElementById("todayLabel").textContent = "Date: " + currentDate;
+        renderChecklist(data.checklist || []);
+        renderHistory(data.history || []);
+    } catch (err) {
+        document.getElementById("checklistBox").textContent = "Unable to connect to server.";
+    }
+}
+
+function renderChecklist(items) {
+    const box = document.getElementById("checklistBox");
+    if (!items.length) {
+        box.innerHTML = "<p style='color:#6c757d;margin:0;'>No prescribed medications found.</p>";
+        return;
+    }
+
+    const takenCount = items.filter(i => i.taken).length;
+    document.getElementById("progressPill").textContent = `${takenCount} / ${items.length} taken`;
+
+    box.innerHTML = "";
+    items.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "check-item";
+
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = !!item.taken;
+        cb.addEventListener("change", () => toggleMedicine(item, cb.checked));
+
+        const info = document.createElement("div");
+        info.innerHTML = `
+            <div class="med-name">${escapeHtml(item.medicine_name)}</div>
+            <div class="med-dosage">${escapeHtml(item.dosage || "As prescribed")}</div>
+            <div class="med-time">${item.taken && item.taken_at ? "Taken at " + escapeHtml(item.taken_at) : "Tap checkbox when taken"}</div>
+        `;
+
+        row.appendChild(cb);
+        row.appendChild(info);
+        box.appendChild(row);
+    });
+}
+
+async function toggleMedicine(item, taken) {
+    const notes = document.getElementById("dailyNotes").value.trim();
+    try {
+        const res = await fetch(`${API_BASE}/daily_checklist.php`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                patient_id: user.patient_id,
+                log_date: currentDate,
+                medicine_name: item.medicine_name,
+                dosage: item.dosage,
+                taken: taken,
+                notes: notes
+            })
+        });
+        const data = await res.json();
+        if (data.success) {
+            loadChecklist();
+        } else {
+            alert(data.message || "Could not update checklist.");
+        }
+    } catch (err) {
+        alert("Connection error while saving.");
+    }
+}
+
+function renderHistory(history) {
+    const box = document.getElementById("historyBox");
+    if (!history.length) {
+        box.innerHTML = "<p style='color:#6c757d;margin:0;font-size:13px;'>No daily intake logs yet.</p>";
+        return;
+    }
+    box.innerHTML = history.map(h => `
+        <div class="hist-row">
+            <div>
+                <strong>${escapeHtml(h.log_date)}</strong> — ${escapeHtml(h.medicine_name)}
+            </div>
+            <div>${Number(h.taken) === 1 ? "✅ Taken" : "⬜"}</div>
+        </div>
+    `).join("");
+}
+
+function escapeHtml(str) {
+    return String(str || "").replace(/[&<>"']/g, s => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[s]));
+}
+
+loadChecklist();
+</script>
+</body>
+</html>
