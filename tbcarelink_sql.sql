@@ -216,3 +216,66 @@ UNLOCK TABLES;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
 -- Dump completed on 2026-10-28 10:13:24
+
+
+--
+-- Extended clinical tables for TB CareLink
+--
+
+CREATE TABLE IF NOT EXISTS `treatment_medications` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `treatment_id` int(11) NOT NULL,
+  `patient_id` int(11) NOT NULL,
+  `medicine_name` varchar(150) NOT NULL,
+  `dosage` varchar(150) DEFAULT NULL,
+  `phase` varchar(60) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_tm_treatment` (`treatment_id`),
+  KEY `idx_tm_patient` (`patient_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS `treatment_schedule` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `patient_id` int(11) NOT NULL,
+  `treatment_id` int(11) DEFAULT NULL,
+  `month_number` tinyint(4) NOT NULL,
+  `phase` enum('Intensive','Continuation') NOT NULL DEFAULT 'Intensive',
+  `scheduled_date` date NOT NULL,
+  `regimen` varchar(100) NOT NULL,
+  `status` enum('Pending','Completed','Missed') NOT NULL DEFAULT 'Pending',
+  `notes` varchar(255) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_ts_patient` (`patient_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS `daily_medication_logs` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `patient_id` int(11) NOT NULL,
+  `log_date` date NOT NULL,
+  `medicine_name` varchar(150) NOT NULL,
+  `dosage` varchar(150) DEFAULT NULL,
+  `taken` tinyint(1) NOT NULL DEFAULT 1,
+  `taken_at` datetime DEFAULT NULL,
+  `notes` varchar(255) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_patient_date_med` (`patient_id`, `log_date`, `medicine_name`),
+  KEY `idx_dml_patient_date` (`patient_id`, `log_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS `patient_documents` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `patient_id` int(11) NOT NULL,
+  `treatment_id` int(11) DEFAULT NULL,
+  `doc_type` varchar(80) NOT NULL DEFAULT 'Other',
+  `title` varchar(200) NOT NULL,
+  `file_path` varchar(255) NOT NULL,
+  `mime_type` varchar(100) DEFAULT NULL,
+  `uploaded_by` varchar(50) NOT NULL DEFAULT 'Patient',
+  `notes` text DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_pd_patient` (`patient_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
