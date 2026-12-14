@@ -91,12 +91,20 @@ $result = mysqli_query(
         </div>
 
 
-        <a
-            href="add_user.php"
-            class="btn btn-success"
-        >
-            ➕ Add User
-        </a>
+        <div class="d-flex gap-2">
+            <a
+                href="test_fcm.php"
+                class="btn btn-outline-success"
+            >
+                🔔 Test Push
+            </a>
+            <a
+                href="add_user.php"
+                class="btn btn-success"
+            >
+                ➕ Add User
+            </a>
+        </div>
 
     </div>
 
