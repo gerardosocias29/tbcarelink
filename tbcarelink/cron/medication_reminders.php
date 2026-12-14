@@ -1,6 +1,7 @@
 <?php
 
 include("../includes/connection.php");
+require_once("../includes/fcm.php");
 
 // Philippines time
 date_default_timezone_set("Asia/Manila");
@@ -97,6 +98,10 @@ while ($patient = mysqli_fetch_assoc($patientsQuery)) {
 
         if ($insertQuery) {
             $count++;
+            fcmSendToPatient($conn, (int) $patientId, $title, $message, [
+                'type' => 'medication_reminder',
+                'patient_id' => (string) $patientId,
+            ]);
         }
     }
 }

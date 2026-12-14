@@ -13,6 +13,7 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] !== "Staff Nurse") {
 }
 
 require_once("includes/connection.php");
+require_once("includes/fcm.php");
 
 date_default_timezone_set("Asia/Manila");
 
@@ -73,7 +74,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $count = $insert->affected_rows;
 
                 if ($count > 0) {
-                    $success = "Notification successfully sent to $count active TB patient(s).";
+                    $fcmResult = fcmSendToAllActivePatients($conn, $title, $message, [
+                        'type' => 'clinic_notification',
+                    ]);
+                    $success = "Notification successfully sent to $count active TB patient(s)"
+                        . ($fcmResult['sent'] > 0 ? " ({$fcmResult['sent']} push notification(s) delivered)." : ".");
                 } else {
                     $error = "There are no active TB patients to receive this notification.";
                 }
@@ -123,7 +128,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 );
 
                 if ($insert->execute()) {
-                    $success = "Notification successfully sent to the selected patient's account.";
+                    $fcmResult = fcmSendToPatient($conn, $patientId, $title, $message, [
+                        'type' => 'clinic_notification',
+                        'patient_id' => (string) $patientId,
+                    ]);
+                    $success = "Notification successfully sent to the selected patient's account"
+                        . ($fcmResult['sent'] > 0 ? " ({$fcmResult['sent']} push notification(s) delivered)." : ".");
                 } else {
                     $error = "Unable to send notification. Please try again.";
                 }

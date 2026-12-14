@@ -1,2 +1,2 @@
-
-const API_BASE="http://192.168.73.217/tbcarelink/api";
+// Auto-generated from .env by scripts/generate-config.js
+const API_BASE = "https://tbcarelink.playza.site/api";
