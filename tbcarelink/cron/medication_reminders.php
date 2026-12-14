@@ -1,7 +1,9 @@
 <?php
 
 include("../includes/connection.php");
+require_once("../includes/clinical_helpers.php");
 require_once("../includes/fcm.php");
+ensureClinicalTables($conn);
 
 // Philippines time
 date_default_timezone_set("Asia/Manila");
@@ -47,61 +49,101 @@ $count = 0;
 
 while ($patient = mysqli_fetch_assoc($patientsQuery)) {
 
-    $patientId = $patient['patient_id'];
+    $patientId = (int) $patient['patient_id'];
 
-    // Check if today's reminder was already created
-    $checkQuery = mysqli_query($conn, "
-        SELECT notification_id
-        FROM notifications
-        WHERE patient_id = '$patientId'
-        AND title = '$title'
-        AND DATE(created_at) = '$currentDate'
-        AND message LIKE '%$medicationTime%'
+    // Fetch patient's latest prescribed medication checklist
+    $medSummary = [];
+    $latestStmt = $conn->prepare("
+        SELECT treatment_id
+        FROM treatments
+        WHERE patient_id = ?
+        ORDER BY visit_date DESC, treatment_id DESC
         LIMIT 1
     ");
+    if ($latestStmt) {
+        $latestStmt->bind_param("i", $patientId);
+        $latestStmt->execute();
+        $latestRow = $latestStmt->get_result()->fetch_assoc();
+        $latestStmt->close();
 
-    /*
-     * If you want the exact medication time to appear
-     * in the notification, we include it below.
-     */
+        if ($latestRow) {
+            $tid = (int) $latestRow['treatment_id'];
+            $mStmt = $conn->prepare("
+                SELECT m.medicine_name, m.dosage,
+                       COALESCE(d.taken, 0) AS already_taken
+                FROM treatment_medications m
+                LEFT JOIN daily_medication_logs d
+                    ON d.patient_id = ?
+                   AND d.log_date = ?
+                   AND d.medicine_name = m.medicine_name
+                WHERE m.treatment_id = ?
+                ORDER BY m.id ASC
+            ");
+            if ($mStmt) {
+                $mStmt->bind_param("isi", $patientId, $currentDate, $tid);
+                $mStmt->execute();
+                $mRes = $mStmt->get_result();
+                $totalMeds = 0;
+                while ($m = $mRes->fetch_assoc()) {
+                    $totalMeds++;
+                    if ((int) $m['already_taken'] === 0) {
+                        $medSummary[] = !empty($m['dosage'])
+                            ? $m['medicine_name'] . ' (' . $m['dosage'] . ')'
+                            : $m['medicine_name'];
+                    }
+                }
+                $mStmt->close();
 
-    $message = "It is time for your $medicationTime. "
-             . "Please take your prescribed TB medication according "
-             . "to the instructions given by the TB-DOTS clinic.";
+                // Skip if patient already checked off all medicines today
+                if ($totalMeds > 0 && empty($medSummary)) {
+                    continue;
+                }
+            }
+        }
+    }
 
-    // Check again using today's title + message
-    $checkQuery = mysqli_query($conn, "
+    if (!empty($medSummary)) {
+        $message = "It is time for your $medicationTime. Please take: "
+                 . implode('; ', $medSummary) . ".";
+    } else {
+        $message = "It is time for your $medicationTime. "
+                 . "Please take your prescribed TB medication according "
+                 . "to the instructions given by the TB-DOTS clinic.";
+    }
+
+    $chkStmt = $conn->prepare("
         SELECT notification_id
         FROM notifications
-        WHERE patient_id = '$patientId'
-        AND title = '$title'
-        AND message = '$message'
-        AND DATE(created_at) = '$currentDate'
+        WHERE patient_id = ?
+          AND title = ?
+          AND DATE(created_at) = ?
+          AND message LIKE ?
         LIMIT 1
     ");
+    $likeTime = '%' . $medicationTime . '%';
+    $alreadySent = false;
+    if ($chkStmt) {
+        $chkStmt->bind_param("isss", $patientId, $title, $currentDate, $likeTime);
+        $chkStmt->execute();
+        $alreadySent = $chkStmt->get_result()->num_rows > 0;
+        $chkStmt->close();
+    }
 
-    // Create notification if it doesn't exist yet
-    if (mysqli_num_rows($checkQuery) == 0) {
-
-        $insertQuery = mysqli_query($conn, "
-            INSERT INTO notifications
-            (patient_id, title, message, status, created_at)
-            VALUES
-            (
-                '$patientId',
-                '$title',
-                '$message',
-                'Unread',
-                NOW()
-            )
+    if (!$alreadySent) {
+        $insStmt = $conn->prepare("
+            INSERT INTO notifications (patient_id, title, message, status, created_at)
+            VALUES (?, ?, ?, 'Unread', NOW())
         ");
-
-        if ($insertQuery) {
-            $count++;
-            fcmSendToPatient($conn, (int) $patientId, $title, $message, [
-                'type' => 'medication_reminder',
-                'patient_id' => (string) $patientId,
-            ]);
+        if ($insStmt) {
+            $insStmt->bind_param("iss", $patientId, $title, $message);
+            if ($insStmt->execute()) {
+                $count++;
+                fcmSendToPatient($conn, $patientId, $title, $message, [
+                    'type' => 'medication_reminder',
+                    'patient_id' => (string) $patientId,
+                ]);
+            }
+            $insStmt->close();
         }
     }
 }
