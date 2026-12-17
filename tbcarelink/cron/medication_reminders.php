@@ -19,12 +19,31 @@ $reminders = [
     "19:00" => "Evening Medication"
 ];
 
-// Only continue if it is one of the scheduled times
-if (!isset($reminders[$currentTime])) {
-    exit("No medication reminder scheduled at this time.");
+$force = in_array('--force', $argv ?? [], true);
+$filterPatient = null;
+foreach ($argv ?? [] as $arg) {
+    if (strpos($arg, '--patient=') === 0) {
+        $filterPatient = trim(substr($arg, 10));
+    }
 }
 
-$medicationTime = $reminders[$currentTime];
+// Only continue if it is one of the scheduled times (unless --force is passed)
+if (!$force && !isset($reminders[$currentTime])) {
+    exit("No medication reminder scheduled at this time.\n");
+}
+
+if (isset($reminders[$currentTime])) {
+    $medicationTime = $reminders[$currentTime];
+} else {
+    $hour = (int) date("H");
+    if ($hour < 11) {
+        $medicationTime = "Morning Medication";
+    } elseif ($hour < 16) {
+        $medicationTime = "Noon Medication";
+    } else {
+        $medicationTime = "Evening Medication";
+    }
+}
 
 $title = "💊 Medication Reminder";
 
@@ -34,11 +53,20 @@ $message = "It is time to take your prescribed TB medication. "
 
 
 // Get active patients who are still undergoing treatment
+$whereExtra = "";
+if ($filterPatient !== null && $filterPatient !== '') {
+    $esc = mysqli_real_escape_string($conn, $filterPatient);
+    $whereExtra = ctype_digit($filterPatient)
+        ? " AND patient_id = " . (int) $filterPatient
+        : " AND patient_code = '$esc'";
+}
+
 $patientsQuery = mysqli_query($conn, "
     SELECT patient_id
     FROM patients
     WHERE status = 'Active'
     AND treatment_status = 'Ongoing'
+    $whereExtra
 ");
 
 if (!$patientsQuery) {
