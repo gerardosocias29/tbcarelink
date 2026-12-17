@@ -41,47 +41,94 @@ $devicesQuery = $conn->query("
 
 $devices = $devicesQuery ? $devicesQuery->fetch_all(MYSQLI_ASSOC) : [];
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_test'])) {
-    if ($title === '' || $message === '') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['send_test']) || isset($_POST['send_series']))) {
+    $isSeries = isset($_POST['send_series']);
+
+    if (!$isSeries && ($title === '' || $message === '')) {
         $error = "Please enter both a title and a message.";
     } elseif (empty($devices)) {
         $error = "No users/patients currently have a connected FCM token.";
     } else {
+        $messagesToSend = $isSeries
+            ? [
+                [
+                    'title' => '💊 Morning Medication Reminder',
+                    'body' => 'Time to take your prescribed TB medication (HRZE 3-4 tablets, Pyridoxine 25 mg). Please check off your Daily Checklist.',
+                    'type' => 'medication_reminder',
+                ],
+                [
+                    'title' => '📅 Follow-up Clinic Reminder',
+                    'body' => 'Reminder: Please attend your scheduled TB-DOTS follow-up visit and bring any lab or sputum results.',
+                    'type' => 'followup_reminder',
+                ],
+                [
+                    'title' => '🏥 TB-DOTS Clinic Update',
+                    'body' => 'Your treatment record and 6-month schedule have been updated. Open TB CareLink to view your latest visit details.',
+                    'type' => 'clinic_notification',
+                ],
+            ]
+            : [
+                [
+                    'title' => $title,
+                    'body' => $message,
+                    'type' => 'admin_test',
+                ],
+            ];
+
         $sentCount = 0;
         $failCount = 0;
+        $insertedPatients = [];
 
-        foreach ($devices as $dev) {
-            if ($targetPatientId !== 'ALL' && (int) $dev['patient_id'] !== (int) $targetPatientId) {
-                continue;
-            }
+        foreach ($messagesToSend as $item) {
+            foreach ($devices as $dev) {
+                $pid = (int) $dev['patient_id'];
+                if ($targetPatientId !== 'ALL' && $pid !== (int) $targetPatientId) {
+                    continue;
+                }
 
-            $res = fcmSendToToken($dev['fcm_token'], $title, $message, [
-                'type' => 'admin_test',
-                'patient_id' => (string) $dev['patient_id'],
-            ]);
+                // Save real notification record once per patient per message
+                $insKey = $pid . '|' . $item['title'];
+                if (!isset($insertedPatients[$insKey])) {
+                    $insertedPatients[$insKey] = true;
+                    $ins = $conn->prepare("
+                        INSERT INTO notifications (patient_id, title, message, status, created_at)
+                        VALUES (?, ?, ?, 'Unread', NOW())
+                    ");
+                    if ($ins) {
+                        $ins->bind_param("iss", $pid, $item['title'], $item['body']);
+                        $ins->execute();
+                        $ins->close();
+                    }
+                }
 
-            $label = trim($dev['patient_code'] . ' - ' . $dev['first_name'] . ' ' . $dev['last_name']);
-            if ($res['ok']) {
-                $sentCount++;
-                $details[] = "✅ $label: Delivered";
-            } else {
-                $failCount++;
-                $details[] = "❌ $label: " . $res['error'];
-                if ($res['unregistered']) {
-                    $del = $conn->prepare("DELETE FROM patient_fcm_tokens WHERE id = ?");
-                    if ($del) {
-                        $del->bind_param("i", $dev['token_id']);
-                        $del->execute();
-                        $del->close();
+                $res = fcmSendToToken($dev['fcm_token'], $item['title'], $item['body'], [
+                    'type' => $item['type'],
+                    'patient_id' => (string) $pid,
+                ]);
+
+                $label = trim($dev['patient_code'] . ' - ' . $dev['first_name'] . ' ' . $dev['last_name']);
+                if ($res['ok']) {
+                    $sentCount++;
+                    $details[] = "✅ [{$item['title']}] $label: Delivered";
+                } else {
+                    $failCount++;
+                    $details[] = "❌ [{$item['title']}] $label: " . $res['error'];
+                    if ($res['unregistered']) {
+                        $del = $conn->prepare("DELETE FROM patient_fcm_tokens WHERE id = ?");
+                        if ($del) {
+                            $del->bind_param("i", $dev['token_id']);
+                            $del->execute();
+                            $del->close();
+                        }
                     }
                 }
             }
         }
 
         if ($sentCount > 0) {
-            $notice = "Test push sent to $sentCount device(s)" . ($failCount > 0 ? " ($failCount failed)." : ".");
+            $notice = "Push sent: $sentCount delivered" . ($failCount > 0 ? " ($failCount failed)." : ".");
         } elseif ($failCount > 0) {
-            $error = "All $failCount test push attempt(s) failed. See details below.";
+            $error = "All $failCount push attempt(s) failed. See details below.";
         } else {
             $error = "No matching connected devices found for the selected target.";
         }
@@ -164,9 +211,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_test'])) {
                 <textarea name="message" rows="3" class="form-control" required><?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?></textarea>
             </div>
 
-            <button type="submit" name="send_test" class="btn btn-success" <?= empty($devices) ? 'disabled' : '' ?>>
-                🚀 Send Test Push Notification
-            </button>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" name="send_test" class="btn btn-success" <?= empty($devices) ? 'disabled' : '' ?>>
+                    🚀 Send Test Push Notification
+                </button>
+                <button type="submit" name="send_series" class="btn btn-outline-success" <?= empty($devices) ? 'disabled' : '' ?>>
+                    📲 Send Real Test Series (3 Notifications)
+                </button>
+            </div>
         </form>
     </div>
 
