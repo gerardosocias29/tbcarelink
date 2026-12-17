@@ -20,7 +20,9 @@
         .doc-item { padding: 12px 0; border-bottom: 1px solid #eef2ef; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
         .doc-item:last-child { border-bottom: none; }
         .badge { display: inline-block; padding: 3px 8px; border-radius: 12px; background: #d1e7dd; color: #146c43; font-size: 11px; font-weight: 700; }
-        .view-link { text-decoration: none; background: #e9f5ee; color: #198754; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+        .view-link { text-decoration: none; background: #e9f5ee; color: #198754; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; white-space: nowrap; border: none; cursor: pointer; }
+        .cert-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 999; padding: 16px; overflow-y: auto; }
+        .cert-box { max-width: 410px; margin: 20px auto; background: #fff; border: 2px solid #198754; border-radius: 12px; padding: 20px; }
         .bottom-nav { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 430px; background: white; border-top: 1px solid #dee2e6; display: grid; grid-template-columns: repeat(4, 1fr); padding: 10px 4px 8px; }
         .bottom-nav a { text-align: center; text-decoration: none; color: #6c757d; font-size: 12px; }
         .bottom-nav a span { display: block; margin-bottom: 3px; font-size: 20px; }
@@ -68,6 +70,19 @@
         </div>
     </div>
 
+    <div id="certModal" class="cert-modal">
+        <div class="cert-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #198754;padding-bottom:8px;margin-bottom:12px;">
+                <strong style="color:#198754;">GETAFE TB-DOTS CLINIC</strong>
+                <button type="button" onclick="closeCertModal()" style="border:none;background:#eee;border-radius:6px;padding:4px 10px;cursor:pointer;">✕</button>
+            </div>
+            <h3 style="text-align:center;color:#198754;margin:8px 0 12px;">MEDICAL CERTIFICATE</h3>
+            <p id="certBody" style="font-size:13px;line-height:1.6;text-align:justify;"></p>
+            <div id="certMeta" style="background:#f8f9fa;padding:10px;border-radius:8px;font-size:12px;margin:10px 0;"></div>
+            <p style="font-size:11px;color:#6c757d;">Issued electronically via TB CareLink upon completion of TB-DOTS treatment.</p>
+        </div>
+    </div>
+
     <nav class="bottom-nav">
         <a href="dashboard.html"><span>🏠</span>Home</a>
         <a href="checklist.html"><span>✅</span>Checklist</a>
@@ -104,7 +119,8 @@ async function loadDocuments() {
         }
 
         let html = "";
-        certs.forEach(c => {
+        window._certs = certs;
+        certs.forEach((c, idx) => {
             html += `
                 <div class="doc-item">
                     <div>
@@ -112,7 +128,7 @@ async function loadDocuments() {
                         <div style="font-weight:700;margin-top:4px;">Treatment Completion (${escapeHtml(c.visit_date)})</div>
                         <div style="font-size:12px;color:#6c757d;">${escapeHtml(c.medicines_given || "TB-DOTS Regimen")}</div>
                     </div>
-                    <span class="badge">Completed</span>
+                    <button type="button" class="view-link" onclick="openCertModal(${idx})">View</button>
                 </div>
             `;
         });
@@ -189,6 +205,27 @@ function escapeHtml(str) {
     return String(str || "").replace(/[&<>"']/g, s => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
     }[s]));
+}
+
+function openCertModal(idx) {
+    const c = (window._certs || [])[idx];
+    if (!c) return;
+    const fullName = [c.first_name, c.middle_name, c.last_name].filter(Boolean).join(" ");
+    const addr = [c.address, c.barangay].filter(Boolean).join(", ");
+    document.getElementById("certBody").textContent =
+        `This is to certify that ${fullName} (Patient Code: ${c.patient_code}), ${c.age || ""} years old, ${c.sex || ""}, ` +
+        `residing at ${addr}, has undergone supervised TB-DOTS treatment` +
+        (c.tb_classification ? ` for ${c.tb_classification}` : "") +
+        ` and has achieved a treatment status of ${c.treatment_status} as of ${c.visit_date}.`;
+    document.getElementById("certMeta").innerHTML =
+        `<strong>Medicines:</strong> ${escapeHtml(c.medicines_given || "TB-DOTS Regimen")}<br>` +
+        `<strong>Weight:</strong> ${c.weight ? escapeHtml(c.weight) + " kg" : "N/A"}<br>` +
+        `<strong>Remarks:</strong> ${escapeHtml(c.remarks || "Completed prescribed medication regimen.")}`;
+    document.getElementById("certModal").style.display = "block";
+}
+
+function closeCertModal() {
+    document.getElementById("certModal").style.display = "none";
 }
 
 loadDocuments();

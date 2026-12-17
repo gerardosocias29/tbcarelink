@@ -33,10 +33,26 @@ if ($_SERVER["REQUEST_METHOD"] === "GET") {
 
     // Also list any completed treatments eligible for a Medical Certificate
     $certStmt = $conn->prepare("
-        SELECT treatment_id, visit_date, medicines_given, treatment_status
-        FROM treatments
-        WHERE patient_id = ? AND treatment_status = 'Completed'
-        ORDER BY visit_date DESC
+        SELECT
+            t.treatment_id,
+            t.visit_date,
+            t.weight,
+            t.medicines_given,
+            t.remarks,
+            t.treatment_status,
+            p.patient_code,
+            p.first_name,
+            p.middle_name,
+            p.last_name,
+            p.age,
+            p.sex,
+            p.address,
+            p.barangay,
+            p.tb_classification
+        FROM treatments t
+        INNER JOIN patients p ON p.patient_id = t.patient_id
+        WHERE t.patient_id = ? AND t.treatment_status = 'Completed'
+        ORDER BY t.visit_date DESC
     ");
     $certStmt->bind_param("i", $patientId);
     $certStmt->execute();
