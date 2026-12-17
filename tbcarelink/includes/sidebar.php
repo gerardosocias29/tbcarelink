@@ -150,9 +150,6 @@
             <a href="<?= htmlspecialchars(appUrl('/users/index.php'), ENT_QUOTES, 'UTF-8') ?>">
                 👤 Users
             </a>
-            <a href="<?= htmlspecialchars(appUrl('/users/test_fcm.php'), ENT_QUOTES, 'UTF-8') ?>">
-                🔔 Test Push
-            </a>
 
         <?php } ?>
 
