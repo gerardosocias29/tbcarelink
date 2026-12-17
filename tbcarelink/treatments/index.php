@@ -212,6 +212,12 @@ $result = mysqli_query($conn, "
 
                                 </a>
 
+                                <a
+                                    href="medical_certificate.php?treatment_id=<?php echo $row['treatment_id']; ?>"
+                                    class="btn btn-outline-success btn-sm">
+                                    📜 Certificate
+                                </a>
+
 
                                 <!-- Only Staff Nurse can Edit/Delete -->
 

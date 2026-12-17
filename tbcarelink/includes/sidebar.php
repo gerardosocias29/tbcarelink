@@ -134,6 +134,11 @@
             💊 Treatments
         </a>
 
+        <!-- MEDICAL CERTIFICATE -->
+        <a href="<?= htmlspecialchars(appUrl('/treatments/medical_certificate.php'), ENT_QUOTES, 'UTF-8') ?>">
+            📜 Medical Certificate
+        </a>
+
 
         <!-- REPORTS -->
         <a href="<?= htmlspecialchars(appUrl('/reports/index.php'), ENT_QUOTES, 'UTF-8') ?>">
