@@ -19,6 +19,7 @@ $result = mysqli_query($conn, "
     FROM treatments
     INNER JOIN patients
         ON treatments.patient_id = patients.patient_id
+    WHERE treatments.archive_status = 'Active'
     ORDER BY treatments.visit_date DESC
 ");
 ?>
@@ -233,9 +234,9 @@ $result = mysqli_query($conn, "
 
 
                                    <a 
-    href="archive.php?id=<?php echo $row['patient_id']; ?>" 
+    href="archive.php?id=<?php echo $row['treatment_id']; ?>" 
     class="btn btn-danger btn-sm" 
-    onclick="return confirm('Are you sure you want to archive this patient?');">
+    onclick="return confirm('Are you sure you want to archive this treatment record?');">
 
     Archive
 </a>

@@ -17,6 +17,9 @@
         label { display: block; font-size: 12px; color: #495057; font-weight: 700; margin: 10px 0 4px; }
         input, select, textarea { width: 100%; padding: 10px 12px; border: 1px solid #ced4da; border-radius: 10px; font-size: 14px; }
         .btn { width: 100%; margin-top: 12px; padding: 12px; border: none; border-radius: 12px; background: #198754; color: white; font-weight: 700; font-size: 15px; cursor: pointer; }
+        .pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+        .pick-btn { padding: 11px 8px; border: 1.5px solid #198754; border-radius: 10px; background: #f1f8f4; color: #198754; font-weight: 700; font-size: 13px; cursor: pointer; text-align: center; }
+        .selected-file { margin-top: 8px; font-size: 12px; color: #495057; background: #f8f9fa; padding: 8px 10px; border-radius: 8px; border: 1px solid #dee2e6; word-break: break-all; }
         .doc-item { padding: 12px 0; border-bottom: 1px solid #eef2ef; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
         .doc-item:last-child { border-bottom: none; }
         .badge { display: inline-block; padding: 3px 8px; border-radius: 12px; background: #d1e7dd; color: #146c43; font-size: 11px; font-weight: 700; }
@@ -53,8 +56,14 @@
                 <label for="docTitle">Document Title</label>
                 <input type="text" id="docTitle" placeholder="e.g., Sputum Result Month 2" required>
 
-                <label for="docFile">Select File or Scan with Camera</label>
-                <input type="file" id="docFile" accept="image/*,application/pdf" capture="environment" required>
+                <label>Attachment (Scan or Choose File)</label>
+                <div class="pick-grid">
+                    <button type="button" class="pick-btn" onclick="document.getElementById('scanFile').click()">📷 Scan Document</button>
+                    <button type="button" class="pick-btn" onclick="document.getElementById('pickFile').click()">📁 Choose File</button>
+                </div>
+                <input type="file" id="scanFile" accept="image/*" capture="environment" style="display:none;">
+                <input type="file" id="pickFile" accept="image/*,application/pdf,.pdf" style="display:none;">
+                <div id="selectedFileName" class="selected-file">No file selected yet.</div>
 
                 <label for="docNotes">Notes (Optional)</label>
                 <input type="text" id="docNotes" placeholder="Short description">
@@ -153,11 +162,34 @@ async function loadDocuments() {
     }
 }
 
+let selectedFile = null;
+
+function handleFileSelect(input, sourceLabel) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    selectedFile = file;
+    document.getElementById("selectedFileName").textContent = `${sourceLabel}: ${file.name}`;
+}
+
+document.getElementById("scanFile").addEventListener("change", function () {
+    document.getElementById("pickFile").value = "";
+    handleFileSelect(this, "Scanned");
+});
+
+document.getElementById("pickFile").addEventListener("change", function () {
+    document.getElementById("scanFile").value = "";
+    handleFileSelect(this, "File");
+});
+
 document.getElementById("uploadForm").addEventListener("submit", function (e) {
     e.preventDefault();
-    const fileInput = document.getElementById("docFile");
-    const file = fileInput.files[0];
-    if (!file) return;
+    const file = selectedFile;
+    if (!file) {
+        const msg = document.getElementById("uploadMsg");
+        msg.textContent = "Please scan a document or choose a file first.";
+        msg.style.color = "red";
+        return;
+    }
 
     const btn = document.getElementById("uploadBtn");
     const msg = document.getElementById("uploadMsg");
@@ -186,6 +218,8 @@ document.getElementById("uploadForm").addEventListener("submit", function (e) {
                 msg.textContent = "Document attached successfully!";
                 msg.style.color = "#198754";
                 document.getElementById("uploadForm").reset();
+                selectedFile = null;
+                document.getElementById("selectedFileName").textContent = "No file selected yet.";
                 loadDocuments();
             } else {
                 msg.textContent = data.message || "Upload failed.";
